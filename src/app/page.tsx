@@ -1,0 +1,76 @@
+"use client";
+
+import { useMemo, useState } from "react";
+import {
+  Activity, ArrowDownRight, ArrowUpRight, BarChart3, Bell, Boxes, ChevronDown,
+  ChevronLeft, ChevronRight, CircleHelp, CreditCard, FileSpreadsheet, LayoutDashboard,
+  Menu, Package, Plus, Search, Settings2, ShoppingBag, ShoppingCart, Sparkles,
+  Tag, Truck, Wallet, X, IndianRupee, CalendarDays, Filter, Download, MoreHorizontal,
+  RefreshCw, CheckCircle2, Clock3, AlertCircle
+} from "lucide-react";
+
+type Section = "Overview" | "Orders" | "Returns" | "Inventory" | "Settlements" | "Expenses" | "Ads" | "GST" | "Products" | "Imports";
+const nav: { label: Section; icon: typeof LayoutDashboard; group: string }[] = [
+  { label: "Overview", icon: LayoutDashboard, group: "WORKSPACE" },
+  { label: "Orders", icon: ShoppingCart, group: "SALES & OPERATIONS" },
+  { label: "Returns", icon: RefreshCw, group: "SALES & OPERATIONS" },
+  { label: "Inventory", icon: Boxes, group: "SALES & OPERATIONS" },
+  { label: "Settlements", icon: Wallet, group: "FINANCE" },
+  { label: "Expenses", icon: CreditCard, group: "FINANCE" },
+  { label: "Ads", icon: BarChart3, group: "FINANCE" },
+  { label: "GST", icon: FileSpreadsheet, group: "FINANCE" },
+  { label: "Products", icon: Package, group: "CATALOG" },
+  { label: "Imports", icon: Download, group: "CATALOG" },
+];
+const kpis = [
+  { label: "Gross sales", value: "₹1,84,650", change: "+12.8%", up: true, note: "vs previous period", icon: IndianRupee },
+  { label: "Orders", value: "248", change: "+8.2%", up: true, note: "vs previous period", icon: ShoppingBag },
+  { label: "Settled amount", value: "₹1,26,420", change: "68.5%", up: true, note: "of gross sales", icon: Wallet },
+  { label: "Return rate", value: "4.8%", change: "-1.2%", up: true, note: "vs previous period", icon: RefreshCw },
+];
+const orders = [
+  { id: "OD-784291", product: "Artificial Bonsai Plant Set", channel: "Flipkart", date: "09 Dec, 10:42 AM", amount: "₹649", status: "Processing" },
+  { id: "ME-390182", product: "Decorative White Pebbles", channel: "Meesho", date: "09 Dec, 09:18 AM", amount: "₹249", status: "Shipped" },
+  { id: "AM-928105", product: "Ceramic Table Planter", channel: "Amazon", date: "08 Dec, 06:34 PM", amount: "₹899", status: "Delivered" },
+  { id: "OD-784166", product: "Artificial Bonsai Plant Set", channel: "Flipkart", date: "08 Dec, 04:12 PM", amount: "₹649", status: "Processing" },
+  { id: "ME-390044", product: "Aquarium Black Stone Pack", channel: "Meesho", date: "08 Dec, 01:50 PM", amount: "₹199", status: "Returned" },
+];
+const bars = [36,48,42,62,54,72,60,84,66,78,91,74,88,68,96,80,70,86,62,76,92,72,84,100,78,90,72,86];
+
+export default function Home() {
+  const [section, setSection] = useState<Section>("Overview");
+  const [range, setRange] = useState("Last 30 days");
+  const [mobileOpen, setMobileOpen] = useState(false);
+  const [query, setQuery] = useState("");
+  const filteredOrders = useMemo(() => orders.filter(o => (o.id + o.product + o.channel).toLowerCase().includes(query.toLowerCase())), [query]);
+
+  return <main className="app-shell">
+    <aside className={`sidebar ${mobileOpen ? "sidebar-open" : ""}`}>
+      <div className="brand"><div className="brand-mark">O</div><div><strong>ONS</strong><span>BUSINESS HUB</span></div><button className="mobile-close" onClick={() => setMobileOpen(false)}><X size={18}/></button></div>
+      <div className="workspace-switch"><div className="workspace-avatar">O</div><div className="workspace-copy"><b>ONS FAST FREIGHT</b><small>Seller workspace</small></div><ChevronDown size={15}/></div>
+      {["WORKSPACE","SALES & OPERATIONS","FINANCE","CATALOG"].map(group => <div className="nav-group" key={group}><p>{group}</p>{nav.filter(n=>n.group===group).map(item => { const Icon=item.icon; return <button key={item.label} onClick={()=>{setSection(item.label);setMobileOpen(false)}} className={`nav-item ${section===item.label?"active":""}`}><Icon size={17}/><span>{item.label}</span>{item.label==="Orders"&&<em>12</em>}</button>})}</div>)}
+      <div className="sidebar-bottom"><div className="help-card"><div className="help-icon"><CircleHelp size={17}/></div><b>Need a hand?</b><span>Learn how to use your workspace.</span><button onClick={()=>setSection("Imports")}>View quick guide <ArrowUpRight size={13}/></button></div><button className="nav-item"><Settings2 size={17}/><span>Settings</span></button><div className="profile"><div className="profile-avatar">A</div><div><b>Aswin</b><small>Owner account</small></div><MoreHorizontal size={18}/></div></div>
+    </aside>
+    {mobileOpen && <button className="scrim" aria-label="Close navigation" onClick={()=>setMobileOpen(false)}/>}
+    <section className="main-area">
+      <header className="topbar"><div className="top-left"><button className="menu-button" onClick={()=>setMobileOpen(true)}><Menu size={20}/></button><div className="breadcrumbs">Workspace <ChevronRight size={14}/> <b>{section}</b></div></div><div className="top-actions"><div className="search-box"><Search size={16}/><input placeholder="Search anything..." value={query} onChange={e=>setQuery(e.target.value)}/><kbd>⌘ K</kbd></div><button className="icon-button" aria-label="Notifications"><Bell size={18}/><i/></button><div className="top-avatar">A</div></div></header>
+      <div className="page-content">
+        <div className="welcome-row"><div><div className="eyebrow"><span className="live-dot"/> YOUR BUSINESS AT A GLANCE</div><h1>{section==="Overview"?"Good afternoon, Aswin":section}</h1><p>{section==="Overview"?"Here’s what’s happening across your marketplaces today.":"Manage and review your "+section.toLowerCase()+" in one place."}</p></div><div className="welcome-actions"><button className="secondary-button" onClick={()=>setRange(range==="Last 30 days"?"This month":"Last 30 days")}><CalendarDays size={15}/>{range}<ChevronDown size={14}/></button><button className="primary-button" onClick={()=>setSection("Imports")}><Plus size={16}/> Import data</button></div></div>
+        {section==="Overview" ? <>
+          <div className="kpi-grid">{kpis.map((k,i)=>{const Icon=k.icon;return <article className="kpi-card" key={k.label}><div className="kpi-top"><span>{k.label}</span><div className="kpi-icon"><Icon size={17}/></div></div><strong>{k.value}</strong><div className="kpi-foot"><span className="positive"><ArrowUpRight size={13}/>{k.change}</span><small>{k.note}</small></div></article>})}</div>
+          <div className="content-grid"><article className="panel sales-panel"><div className="panel-heading"><div><h2>Sales overview</h2><p>Revenue performance across all channels</p></div><button className="select-button" onClick={()=>setRange(range==="Last 30 days"?"This month":"Last 30 days")}>{range}<ChevronDown size={14}/></button></div><div className="chart-summary"><strong>₹1,84,650</strong><span className="positive"><ArrowUpRight size={14}/> 12.8%</span><small>vs previous period</small></div><div className="bar-chart" aria-label="Illustrative sales chart">{bars.map((v,i)=><div className="bar-column" key={i}><div className="bar" style={{height:v+"%"}}/></div>)}</div><div className="chart-labels"><span>Nov 10</span><span>Nov 17</span><span>Nov 24</span><span>Dec 01</span><span>Dec 09</span></div><div className="chart-legend"><span><i/> Gross sales</span><small>Demo visualization · connect data to see actual trends</small></div></article>
+            <article className="panel channel-panel"><div className="panel-heading"><div><h2>Marketplace mix</h2><p>Sales contribution by channel</p></div><button className="dots-button"><MoreHorizontal size={18}/></button></div><div className="donut-wrap"><div className="donut"><div className="donut-center"><strong>₹1.84L</strong><small>Total sales</small></div></div></div><div className="channel-list"><div><i className="channel-dot flipkart"/> <span>Flipkart</span><b>52%</b><small>₹95,?00</small></div><div><i className="channel-dot meesho"/> <span>Meesho</span><b>31%</b><small>₹57,242</small></div><div><i className="channel-dot amazon"/> <span>Amazon</span><b>17%</b><small>₹31,390</small></div></div><p className="demo-note">Illustrative values · not connected to marketplace accounts</p></article></div>
+          <article className="panel orders-panel"><div className="panel-heading"><div><h2>Recent orders</h2><p>Latest activity from your marketplaces</p></div><button className="text-button" onClick={()=>setSection("Orders")}>View all orders <ArrowUpRight size={14}/></button></div><div className="table-wrap"><table><thead><tr><th>ORDER ID</th><th>PRODUCT</th><th>CHANNEL</th><th>ORDER DATE</th><th>AMOUNT</th><th>STATUS</th></tr></thead><tbody>{filteredOrders.slice(0,5).map(o=><tr key={o.id}><td className="order-id">{o.id}</td><td>{o.product}</td><td><span className="market-tag">{o.channel}</span></td><td className="muted-cell">{o.date}</td><td className="amount-cell">{o.amount}</td><td><span className={`status status-${o.status.toLowerCase()}`}><i/>{o.status}</span></td></tr>)}</tbody></table></div><div className="table-footer"><span>Showing {Math.min(filteredOrders.length,5)} of {filteredOrders.length} demo orders</span><div><button disabled><ChevronLeft size={15}/></button><button>1</button><button disabled><ChevronRight size={15}/></button></div></div></article>
+          <div className="bottom-grid"><article className="panel"><div className="panel-heading"><div><h2>Needs attention</h2><p>Items that may need your action</p></div><span className="count-pill">3</span></div><div className="attention-list"><div><span className="attention-icon amber"><AlertCircle size={16}/></span><div><b>12 orders need processing</b><small>Review pending orders across channels</small></div><ChevronRight size={16}/></div><div><span className="attention-icon blue"><Boxes size={16}/></span><div><b>4 products running low</b><small>Check stock before the next sale</small></div><ChevronRight size={16}/></div><div><span className="attention-icon purple"><Clock3 size={16}/></span><div><b>2 settlements to reconcile</b><small>Match payout reports with orders</small></div><ChevronRight size={16}/></div></div></article><article className="panel quick-panel"><div className="panel-heading"><div><h2>Quick actions</h2><p>Common tasks, one click away</p></div><Sparkles size={17} className="sparkle"/></div><div className="quick-actions"><button onClick={()=>setSection("Imports")}><span><FileSpreadsheet size={17}/></span><b>Import report</b><small>CSV or Excel</small></button><button onClick={()=>setSection("Products")}><span><Package size={17}/></span><b>Add product</b><small>New catalogue item</small></button><button onClick={()=>setSection("Expenses")}><span><Wallet size={17}/></span><b>Record expense</b><small>Track business costs</small></button></div></article></div>
+        </> : <ModuleView section={section} onImport={()=>setSection("Imports")} />}
+        <footer className="footer"><span>© 2026 ONS Business Hub</span><span><span className="footer-dot"/> Workspace ready <span className="footer-sep">·</span> Demo data only</span></footer>
+      </div>
+    </section>
+  </main>;
+}
+
+function ModuleView({section,onImport}:{section:Section;onImport:()=>void}) {
+  const descriptions:Record<Section,string>={Overview:"",Orders:"Track orders from every connected marketplace.",Returns:"Monitor returns, refunds, and reverse logistics.",Inventory:"Keep stock levels accurate across your channels.",Settlements:"Reconcile marketplace payouts, fees, and deductions.",Expenses:"Record operating costs and understand your margins.",Ads:"Track campaign spend and advertising performance.",GST:"Organise tax data and prepare filing summaries.",Products:"Manage your product catalogue and SKU details.",Imports:"Bring marketplace reports into one consistent workspace."};
+  const [tab,setTab]=useState("All");
+  return <div className="module-wrap"><div className="module-banner"><div className="module-symbol"><Activity size={22}/></div><div><h2>{section} workspace</h2><p>{descriptions[section]}</p></div></div><div className="panel module-panel"><div className="module-empty"><div className="empty-icon">{section==="Imports"?<FileSpreadsheet size={25}/>:<ShoppingBag size={25}/>}</div><h3>{section==="Imports"?"Import your first marketplace report":"Your "+section.toLowerCase()+" workspace is ready"}</h3><p>{section==="Imports"?"Upload a CSV or Excel report to start building a unified view. Import validation and duplicate detection will be enabled as the data layer is connected.":"This module is scaffolded and ready for its data workflow. Real records will appear after Supabase is configured and the import pipeline is connected."}</p><button className="primary-button" onClick={onImport}><Plus size={16}/>{section==="Imports"?"Choose a report":"Go to imports"}</button><small>No real business records are currently stored in this demo.</small></div></div><div className="module-hints"><div><CheckCircle2 size={16}/><span>Marketplace-neutral data model</span></div><div><CheckCircle2 size={16}/><span>Import-first workflow</span></div><div><CheckCircle2 size={16}/><span>INR amounts stored as paise</span></div></div></div>;
+}
