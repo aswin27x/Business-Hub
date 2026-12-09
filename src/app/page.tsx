@@ -95,7 +95,7 @@ export default function Home() {
 
 function ModuleView({section,onImport}:{section:Section;onImport:()=>void}) {
   const descriptions:Record<Section,string>={Overview:"",Orders:"Track orders from every connected marketplace.",Returns:"Monitor returns, refunds, and reverse logistics.",Inventory:"Keep stock levels accurate across your channels.",Settlements:"Reconcile marketplace payouts, fees, and deductions.",Expenses:"Record operating costs and understand your margins.",Ads:"Track campaign spend and advertising performance.",GST:"Organise tax data and prepare filing summaries.",Products:"Manage your product catalogue and SKU details.",Imports:"Upload marketplace order exports and import them into your private workspace."};
-  return <div className="module-wrap"><div className="module-banner"><div className="module-symbol"><Activity size={22}/></div><div><h2>{section} workspace</h2><p>{descriptions[section]}</p></div></div>{section==="Imports"?<ImportOrders/>:<div className="panel module-panel"><div className="module-empty"><div className="empty-icon"><ShoppingBag size={25}/></div><h3>{section} data workflow</h3><p>This module will populate from your imported marketplace reports. Import orders first to start building your real operating data.</p><button className="primary-button" onClick={onImport}><Plus size={16}/>Go to imports</button><small>Only records from your signed-in workspace are visible.</small></div></div>}<div className="module-hints"><div><CheckCircle2 size={16}/><span>Private workspace data</span></div><div><CheckCircle2 size={16}/><span>Duplicate file detection</span></div><div><CheckCircle2 size={16}/><span>INR amounts stored as paise</span></div></div></div>;
+  return <div className="module-wrap"><div className="module-banner"><div className="module-symbol"><Activity size={22}/></div><div><h2>{section} workspace</h2><p>{descriptions[section]}</p></div></div>{section==="Imports"?<><ImportOrders/><ImportPayments/></>:<div className="panel module-panel"><div className="module-empty"><div className="empty-icon"><ShoppingBag size={25}/></div><h3>{section} data workflow</h3><p>This module will populate from your imported marketplace reports. Import orders first to start building your real operating data.</p><button className="primary-button" onClick={onImport}><Plus size={16}/>Go to imports</button><small>Only records from your signed-in workspace are visible.</small></div></div>}<div className="module-hints"><div><CheckCircle2 size={16}/><span>Private workspace data</span></div><div><CheckCircle2 size={16}/><span>Duplicate file detection</span></div><div><CheckCircle2 size={16}/><span>INR amounts stored as paise</span></div></div></div>;
 }
 
 function ImportOrders() {
@@ -139,5 +139,58 @@ function ImportOrders() {
       <button className="primary-button auth-submit" disabled={busy||preview.validRows===0} onClick={()=>void run("import")}>{busy?"Importing…":`Confirm and import ${preview.validRows} orders`}</button>
     </div>}
     <small>CSV only · maximum 10 MB. Amazon and Meesho mappings require verified sample exports.</small>
+  </div></section>;
+}
+
+
+type PaymentImportPreview = {
+  fileName:string; marketplace:string; totalRows:number; skippedRows:number;
+  paymentRows:number; adRows:number; settlementRows:number; orderRows:number; failedRows:number;
+  salePaise:number; refundPaise:number; paymentNetPaise:number; adsSpendPaise:number; settlementNetPaise:number;
+  sampleRows:{orderId:string;itemId:string;lineType:string;salePaise:number;refundPaise:number;netPaise:number}[];
+  failures:{row:number;reason:string}[];
+};
+function ImportPayments() {
+  const [file,setFile]=useState<File|null>(null);
+  const [busy,setBusy]=useState(false);
+  const [message,setMessage]=useState("");
+  const [error,setError]=useState(false);
+  const [preview,setPreview]=useState<PaymentImportPreview|null>(null);
+  const money=(paise:number)=>"₹"+(paise/100).toLocaleString("en-IN",{minimumFractionDigits:2,maximumFractionDigits:2});
+  async function run(mode:"preview"|"commit") {
+    if(!file){setError(true);setMessage("Choose a payment report file first.");return;}
+    setBusy(true);setMessage("");setError(false);
+    const body=new FormData();body.append("file",file);body.append("mode",mode);
+    try {
+      const response=await fetch("/api/import/payments",{method:"POST",body});
+      const result=await response.json();
+      if(!response.ok)throw new Error(result.error||"Payment report import failed.");
+      if(mode==="preview"){setPreview(result.preview);setMessage("Preview ready. No database records have been written.");}
+      else {setPreview(result.preview);setMessage(result.duplicate?"This exact file was already imported. No duplicate records were created.":"Saved "+result.imported+" records successfully.");setFile(null);const input=document.getElementById("payments-file") as HTMLInputElement|null;if(input)input.value="";}
+    } catch(e){setError(true);setMessage(e instanceof Error?e.message:"Payment report import failed.");}
+    finally{setBusy(false);}
+  }
+  return <section className="panel module-panel"><div className="module-empty import-content">
+    <div className="empty-icon"><Wallet size={25}/></div><h3>Import payment & settlement reports</h3>
+    <p>Upload Flipkart or Meesho Excel reports, or an Amazon settlement TXT/TSV. The file is detected from its sheet names and headers.</p>
+    <form onSubmit={e=>{e.preventDefault();void run("preview");}} className="auth-form import-form">
+      <label>Payment report<input id="payments-file" type="file" accept=".xlsx,.xls,.txt,.tsv" onChange={e=>{setFile(e.target.files?.[0]||null);setPreview(null);setMessage("");}} required/></label>
+      <button className="primary-button auth-submit" disabled={busy}>{busy?"Checking…":"Preview payment report"}</button>
+    </form>
+    {message&&<p className={error?"auth-message":"import-success"} role="status">{message}</p>}
+    {preview&&<div className="table-wrap">
+      <h3>Payment report preview</h3><p>{preview.fileName} · {preview.marketplace} · {preview.totalRows} rows · {preview.failedRows} parse failures · {preview.skippedRows} skipped</p>
+      <div className="kpi-grid">
+        <article className="kpi-card"><span>Sale amount</span><strong>{money(preview.salePaise)}</strong><small>Payment lines</small></article>
+        <article className="kpi-card"><span>Refund amount</span><strong>{money(preview.refundPaise)}</strong><small>Payment lines</small></article>
+        <article className="kpi-card"><span>Payment net settlement</span><strong>{money(preview.paymentNetPaise)}</strong><small>{preview.paymentRows} payment lines</small></article>
+        <article className="kpi-card"><span>Ads spend</span><strong>{money(preview.adsSpendPaise)}</strong><small>{preview.adRows} ad rows</small></article>
+        <article className="kpi-card"><span>Settlement summary</span><strong>{money(preview.settlementNetPaise)}</strong><small>{preview.settlementRows} settlement rows</small></article>
+      </div>
+      {preview.sampleRows?.length>0&&<><h4>First five payment lines</h4><table><thead><tr><th>ORDER ID</th><th>ITEM ID</th><th>TYPE</th><th>SALE</th><th>REFUND</th><th>NET</th></tr></thead><tbody>{preview.sampleRows.map((r,i)=><tr key={i}><td>{r.orderId}</td><td>{r.itemId||"—"}</td><td>{r.lineType}</td><td>{money(r.salePaise)}</td><td>{money(r.refundPaise)}</td><td>{money(r.netPaise)}</td></tr>)}</tbody></table></>}
+      {preview.failures?.length>0&&<div><h4>Rows that failed to parse</h4>{preview.failures.slice(0,10).map((f,i)=><p key={i}>Row {f.row||"—"}: {f.reason}</p>)}</div>}
+      <button className="primary-button auth-submit" disabled={busy||preview.failedRows>0||(!preview.paymentRows&&!preview.adRows&&!preview.settlementRows&&!preview.orderRows)} onClick={()=>void run("commit")}>{busy?"Saving…":"Confirm and save report"}</button>
+    </div>}
+    <small>Supported: XLSX, XLS, TXT and TSV · maximum 20 MB · previews do not write to your workspace.</small>
   </div></section>;
 }
