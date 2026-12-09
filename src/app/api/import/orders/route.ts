@@ -39,12 +39,10 @@ export async function POST(request:Request) {
   if(!workspaceId){
     // Create the workspace in this request instead of calling our own API route.
     // A server-side self-fetch can stall on serverless deployments.
-    const {data:workspace,error:workspaceError}=await supabase
-      .from("workspaces")
-      .insert({name:"ONS FAST FREIGHT",owner_id:user.id})
-      .select("id")
-      .single();
+    const {data:workspaceRows,error:workspaceError}=await supabase.rpc("create_my_workspace",{workspace_name:"ONS FAST FREIGHT"});
     if(workspaceError)return NextResponse.json({error:`Workspace setup failed: ${workspaceError.message}`},{status:500});
+    const workspace=workspaceRows?.[0];
+    if(!workspace?.id)return NextResponse.json({error:"Workspace setup failed: the database did not return a workspace."},{status:500});
     workspaceId=workspace.id;
     const defaults=[
       {workspace_id:workspaceId,code:"flipkart",display_name:"Flipkart"},
