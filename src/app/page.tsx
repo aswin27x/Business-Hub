@@ -47,6 +47,7 @@ export default function Home() {
   }, [router]);
   const [section, setSection] = useState<Section>("Overview");
   const [mobileOpen, setMobileOpen] = useState(false);
+  const [query, setQuery] = useState("");
 
 
 
@@ -80,7 +81,7 @@ type MarketplaceSummary = {
 type DailySale = {workspace_id:string;marketplace:string;day:string;orders:number;returned_orders:number;gross_paise:number};
 type SkuPerformance = {workspace_id:string;sku:string;title:string;orders:number;units:number;revenue_paise:number;returned_orders:number;return_rate_pct:number|null;unit_cost_paise:number|null;gross_profit_paise:number|null};
 const moneyINR=(paise:number|null|undefined)=>"₹"+((Number(paise||0))/100).toLocaleString("en-IN",{maximumFractionDigits:2,minimumFractionDigits:0});
-const dateInIndia=()=>new Intl.DateTimeFormat("en-CA",{timeZone:"Asia/Kolkata",year:"numeric",month:"2-digit",day:"2-digit"}).format(new Date());
+const dateInIndia=()=>{const parts=new Intl.DateTimeFormat("en-GB",{timeZone:"Asia/Kolkata",year:"numeric",month:"2-digit",day:"2-digit"}).formatToParts(new Date());const part=(type:string)=>parts.find(p=>p.type===type)?.value||"";return part("year")+"-"+part("month")+"-"+part("day");};
 
 function HomeDashboard() {
   const supabase=createClient();
