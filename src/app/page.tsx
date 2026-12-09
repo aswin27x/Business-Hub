@@ -1,6 +1,8 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
+import { useRouter } from "next/navigation";
+import { createClient } from "@/lib/supabase/client";
 import {
   Activity, ArrowDownRight, ArrowUpRight, BarChart3, Bell, Boxes, ChevronDown,
   ChevronLeft, ChevronRight, CircleHelp, CreditCard, FileSpreadsheet, LayoutDashboard,
@@ -38,18 +40,40 @@ const orders = [
 const bars = [36,48,42,62,54,72,60,84,66,78,91,74,88,68,96,80,70,86,62,76,92,72,84,100,78,90,72,86];
 
 export default function Home() {
+  const router = useRouter();
+  const [authReady, setAuthReady] = useState(false);
+  const [workspaceName, setWorkspaceName] = useState("ONS FAST FREIGHT");
+  useEffect(() => {
+    const supabase = createClient();
+    let active = true;
+    supabase.auth.getUser().then(async ({ data }) => {
+      if (!active) return;
+      if (!data.user) { router.replace("/auth"); return; }
+      const response = await fetch("/api/workspace");
+      if (response.ok) {
+        const payload = await response.json();
+        if (active && payload.workspace?.name) setWorkspaceName(payload.workspace.name);
+      }
+      if (active) setAuthReady(true);
+    });
+    const { data: listener } = supabase.auth.onAuthStateChange((_event, session) => {
+      if (!session) router.replace("/auth");
+    });
+    return () => { active = false; listener.subscription.unsubscribe(); };
+  }, [router]);
   const [section, setSection] = useState<Section>("Overview");
   const [range, setRange] = useState("Last 30 days");
   const [mobileOpen, setMobileOpen] = useState(false);
   const [query, setQuery] = useState("");
   const filteredOrders = useMemo(() => orders.filter(o => (o.id + o.product + o.channel).toLowerCase().includes(query.toLowerCase())), [query]);
 
+  if (!authReady) return <main className="auth-shell"><div className="auth-card">Loading your secure workspace…</div></main>;
   return <main className="app-shell">
     <aside className={`sidebar ${mobileOpen ? "sidebar-open" : ""}`}>
       <div className="brand"><div className="brand-mark">O</div><div><strong>ONS</strong><span>BUSINESS HUB</span></div><button className="mobile-close" onClick={() => setMobileOpen(false)}><X size={18}/></button></div>
-      <div className="workspace-switch"><div className="workspace-avatar">O</div><div className="workspace-copy"><b>ONS FAST FREIGHT</b><small>Seller workspace</small></div><ChevronDown size={15}/></div>
+      <div className="workspace-switch"><div className="workspace-avatar">O</div><div className="workspace-copy"><b>{workspaceName}</b><small>Seller workspace</small></div><ChevronDown size={15}/></div>
       {["WORKSPACE","SALES & OPERATIONS","FINANCE","CATALOG"].map(group => <div className="nav-group" key={group}><p>{group}</p>{nav.filter(n=>n.group===group).map(item => { const Icon=item.icon; return <button key={item.label} onClick={()=>{setSection(item.label);setMobileOpen(false)}} className={`nav-item ${section===item.label?"active":""}`}><Icon size={17}/><span>{item.label}</span>{item.label==="Orders"&&<em>12</em>}</button>})}</div>)}
-      <div className="sidebar-bottom"><div className="help-card"><div className="help-icon"><CircleHelp size={17}/></div><b>Need a hand?</b><span>Learn how to use your workspace.</span><button onClick={()=>setSection("Imports")}>View quick guide <ArrowUpRight size={13}/></button></div><button className="nav-item"><Settings2 size={17}/><span>Settings</span></button><div className="profile"><div className="profile-avatar">A</div><div><b>Aswin</b><small>Owner account</small></div><MoreHorizontal size={18}/></div></div>
+      <div className="sidebar-bottom"><div className="help-card"><div className="help-icon"><CircleHelp size={17}/></div><b>Need a hand?</b><span>Learn how to use your workspace.</span><button onClick={()=>setSection("Imports")}>View quick guide <ArrowUpRight size={13}/></button></div><button className="nav-item"><Settings2 size={17}/><span>Settings</span></button><div className="profile"><div className="profile-avatar">A</div><div><b>Account</b><small>Signed in</small></div><button aria-label="Sign out" onClick={async()=>{await createClient().auth.signOut();router.replace("/auth");}}>Sign out</button></div></div>
     </aside>
     {mobileOpen && <button className="scrim" aria-label="Close navigation" onClick={()=>setMobileOpen(false)}/>}
     <section className="main-area">
@@ -70,7 +94,30 @@ export default function Home() {
 }
 
 function ModuleView({section,onImport}:{section:Section;onImport:()=>void}) {
-  const descriptions:Record<Section,string>={Overview:"",Orders:"Track orders from every connected marketplace.",Returns:"Monitor returns, refunds, and reverse logistics.",Inventory:"Keep stock levels accurate across your channels.",Settlements:"Reconcile marketplace payouts, fees, and deductions.",Expenses:"Record operating costs and understand your margins.",Ads:"Track campaign spend and advertising performance.",GST:"Organise tax data and prepare filing summaries.",Products:"Manage your product catalogue and SKU details.",Imports:"Bring marketplace reports into one consistent workspace."};
-  const [tab,setTab]=useState("All");
-  return <div className="module-wrap"><div className="module-banner"><div className="module-symbol"><Activity size={22}/></div><div><h2>{section} workspace</h2><p>{descriptions[section]}</p></div></div><div className="panel module-panel"><div className="module-empty"><div className="empty-icon">{section==="Imports"?<FileSpreadsheet size={25}/>:<ShoppingBag size={25}/>}</div><h3>{section==="Imports"?"Import your first marketplace report":"Your "+section.toLowerCase()+" workspace is ready"}</h3><p>{section==="Imports"?"Upload a CSV or Excel report to start building a unified view. Import validation and duplicate detection will be enabled as the data layer is connected.":"This module is scaffolded and ready for its data workflow. Real records will appear after Supabase is configured and the import pipeline is connected."}</p><button className="primary-button" onClick={onImport}><Plus size={16}/>{section==="Imports"?"Choose a report":"Go to imports"}</button><small>No real business records are currently stored in this demo.</small></div></div><div className="module-hints"><div><CheckCircle2 size={16}/><span>Marketplace-neutral data model</span></div><div><CheckCircle2 size={16}/><span>Import-first workflow</span></div><div><CheckCircle2 size={16}/><span>INR amounts stored as paise</span></div></div></div>;
+  const descriptions:Record<Section,string>={Overview:"",Orders:"Track orders from every connected marketplace.",Returns:"Monitor returns, refunds, and reverse logistics.",Inventory:"Keep stock levels accurate across your channels.",Settlements:"Reconcile marketplace payouts, fees, and deductions.",Expenses:"Record operating costs and understand your margins.",Ads:"Track campaign spend and advertising performance.",GST:"Organise tax data and prepare filing summaries.",Products:"Manage your product catalogue and SKU details.",Imports:"Upload marketplace order exports and import them into your private workspace."};
+  return <div className="module-wrap"><div className="module-banner"><div className="module-symbol"><Activity size={22}/></div><div><h2>{section} workspace</h2><p>{descriptions[section]}</p></div></div>{section==="Imports"?<ImportOrders/>:<div className="panel module-panel"><div className="module-empty"><div className="empty-icon"><ShoppingBag size={25}/></div><h3>{section} data workflow</h3><p>This module will populate from your imported marketplace reports. Import orders first to start building your real operating data.</p><button className="primary-button" onClick={onImport}><Plus size={16}/>Go to imports</button><small>Only records from your signed-in workspace are visible.</small></div></div>}<div className="module-hints"><div><CheckCircle2 size={16}/><span>Private workspace data</span></div><div><CheckCircle2 size={16}/><span>Duplicate file detection</span></div><div><CheckCircle2 size={16}/><span>INR amounts stored as paise</span></div></div></div>;
+}
+
+function ImportOrders() {
+  const [marketplace,setMarketplace]=useState("flipkart");
+  const [file,setFile]=useState<File|null>(null);
+  const [busy,setBusy]=useState(false);
+  const [message,setMessage]=useState("");
+  const [error,setError]=useState(false);
+  async function submit(event:React.FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if(!file){setError(true);setMessage("Choose a CSV file first.");return;}
+    setBusy(true);setMessage("");setError(false);
+    const body=new FormData();body.append("file",file);body.append("marketplace",marketplace);
+    try {
+      const response=await fetch("/api/import/orders",{method:"POST",body});
+      const result=await response.json();
+      if(!response.ok)throw new Error(result.error||"Import failed.");
+      setMessage(result.duplicateFile?"This report was already imported.":`Imported ${result.imported} orders. ${result.skipped} rows skipped.`);
+      setFile(null);
+      const input=document.getElementById("orders-csv") as HTMLInputElement|null;if(input)input.value="";
+    } catch(e) {setError(true);setMessage(e instanceof Error?e.message:"Import failed.");}
+    finally {setBusy(false);}
+  }
+  return <section className="panel module-panel"><div className="module-empty import-content"><div className="empty-icon"><FileSpreadsheet size={25}/></div><h3>Import marketplace orders</h3><p>Start with an order CSV export. The importer recognises common order ID, date, status and amount column names, stores the original row data, and prevents duplicate orders.</p><form onSubmit={submit} className="auth-form import-form"><label>Marketplace<select value={marketplace} onChange={e=>setMarketplace(e.target.value)}><option value="flipkart">Flipkart</option><option value="meesho">Meesho</option><option value="amazon">Amazon</option></select></label><label>CSV report<input id="orders-csv" type="file" accept=".csv,text/csv" onChange={e=>setFile(e.target.files?.[0]||null)} required/></label><button className="primary-button auth-submit" disabled={busy}>{busy?"Importing…":"Upload and import orders"}</button></form>{message&&<p className={error?"auth-message":"import-success"} role="status">{message}</p>}<small>CSV only for this first release · maximum 10 MB. Excel and marketplace-specific column mapping are next.</small></div></section>;
 }
