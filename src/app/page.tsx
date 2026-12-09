@@ -126,15 +126,15 @@ function HomeDashboard() {
   const sum=(rows:DailySale[],key:"orders"|"gross_paise")=>rows.reduce((n,r)=>n+Number(r[key]||0),0);
   const total=(key:keyof MarketplaceSummary)=>selectedSummary.reduce((n,r)=>n+Number(r[key]||0),0);
   const totalOrders=selectedSummary.reduce((n,r)=>n+Number(r.orders||0),0);
-  const returnRate=totalOrders?selectedSummary.reduce((n,r)=>n+Number(r.return_lines||0),0)/totalOrders*100:0;
-  const fromDate=period==="7 days"?new Date(new Date(today+"T00:00:00+05:30").getTime()-6*86400000).toISOString().slice(0,10):period==="30 days"?new Date(new Date(today+"T00:00:00+05:30").getTime()-29*86400000).toISOString().slice(0,10):period==="This month"?monthStart:"0000-01-01";
+  const returnRate=totalOrders?selectedSummary.reduce((n,r)=>n+Number(r.return_rate_pct||0)*Number(r.orders||0),0)/totalOrders:0;
+  const fromDate=period==="7 days"?new Date(Date.UTC(Number(today.slice(0,4)),Number(today.slice(5,7))-1,Number(today.slice(8,10))-6)).toISOString().slice(0,10):period==="30 days"?new Date(Date.UTC(Number(today.slice(0,4)),Number(today.slice(5,7))-1,Number(today.slice(8,10))-29)).toISOString().slice(0,10):period==="This month"?monthStart:"0000-01-01";
   const chartRows=selectedDaily.filter(d=>d.day>=fromDate&&d.day<=today);
   const chartMap=new Map<string,number>();
   chartRows.forEach(d=>chartMap.set(d.day,(chartMap.get(d.day)||0)+Number(d.gross_paise||0)));
   const chart=[...chartMap.entries()].sort(([a],[b])=>a.localeCompare(b));
   const maxChart=Math.max(1,...chart.map(x=>x[1]));
   const breakdown=[
-    ["Sale","sale_paise"],["Refunds","refund_paise"],["Fixed fee","fixed_fee_paise"],["Shipping","shipping_fee_paise"],["Other fees","other_fees_paise"],["Tax on fees","tax_on_fees_paise"],["TCS","tcs_paise"],["TDS","tds_paise"],["Ads","ads_spend_paise"]
+    ["Sale","sale_paise"],["Refunds","refund_paise"],["Commission","commission_paise"],["Fixed fee","fixed_fee_paise"],["Shipping","shipping_fee_paise"],["Other fees","other_fees_paise"],["Tax on fees","tax_on_fees_paise"],["TCS","tcs_paise"],["TDS","tds_paise"],["Ads","ads_spend_paise"]
   ] as [string,keyof MarketplaceSummary][];
   async function saveCost(sku:SkuPerformance) {
     const raw=costInputs[sku.sku]??"";
