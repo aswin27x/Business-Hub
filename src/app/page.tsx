@@ -39,10 +39,21 @@ const orders = [
 ];
 const bars = [36,48,42,62,54,72,60,84,66,78,91,74,88,68,96,80,70,86,62,76,92,72,84,100,78,90,72,86];
 
+type OverviewData = {
+  days:number; since:string; grossSalesPaise:number; refundPaise:number; settledPaise:number; adSpendPaise:number;
+  orderCount:number; returnCount:number; returnRate:number;
+  recentOrders:{id:string;date:string|null;status:string;marketplace:string;amountPaise:number;sku:string}[];
+  dailySales:{date:string;amountPaise:number}[];
+  marketplaces:{id:string;code:string;name:string}[];
+};
+const inr=(paise:number)=>"₹"+(paise/100).toLocaleString("en-IN",{maximumFractionDigits:2,minimumFractionDigits:2});
+
 export default function Home() {
   const router = useRouter();
   const [authReady, setAuthReady] = useState(false);
   const [workspaceName, setWorkspaceName] = useState("ONS FAST FREIGHT");
+  const [overview, setOverview] = useState<OverviewData|null>(null);
+  const [overviewError, setOverviewError] = useState("");
   useEffect(() => {
     const supabase = createClient();
     let active = true;
@@ -65,7 +76,25 @@ export default function Home() {
   const [range, setRange] = useState("Last 30 days");
   const [mobileOpen, setMobileOpen] = useState(false);
   const [query, setQuery] = useState("");
-  const filteredOrders = useMemo(() => orders.filter(o => (o.id + o.product + o.channel).toLowerCase().includes(query.toLowerCase())), [query]);
+  const filteredOrders = useMemo(() => (overview?.recentOrders || []).filter(o => (o.id + o.marketplace + o.status + o.sku).toLowerCase().includes(query.toLowerCase())), [overview, query]);
+  const overviewKpis = [
+    { label:"Gross sales", value:inr(overview?.grossSalesPaise||0), change:"", up:true, note:"Imported payment/order reports", icon:IndianRupee },
+    { label:"Orders", value:(overview?.orderCount||0).toLocaleString("en-IN"), change:"", up:true, note:"Unique marketplace orders", icon:ShoppingBag },
+    { label:"Settled amount", value:inr(overview?.settledPaise||0), change:"", up:true, note:"Net from payment reports", icon:Wallet },
+    { label:"Return rate", value:(overview?.returnRate||0).toFixed(1)+"%", change:"", up:true, note:(overview?.returnCount||0)+" return payment lines", icon:RefreshCw },
+  ];
+
+  useEffect(() => {
+    if (!authReady) return;
+    let active = true;
+    setOverviewError("");
+    fetch("/api/dashboard/overview?days=30").then(async response => {
+      const payload = await response.json();
+      if (!response.ok) throw new Error(payload.error || "Could not load dashboard data.");
+      if (active) setOverview(payload.data);
+    }).catch(error => { if (active) setOverviewError(error instanceof Error ? error.message : "Could not load dashboard data."); });
+    return () => { active = false; };
+  }, [authReady]);
 
   if (!authReady) return <main className="auth-shell"><div className="auth-card">Loading your secure workspace…</div></main>;
   return <main className="app-shell">
@@ -81,10 +110,10 @@ export default function Home() {
       <div className="page-content">
         <div className="welcome-row"><div><div className="eyebrow"><span className="live-dot"/> YOUR BUSINESS AT A GLANCE</div><h1>{section==="Overview"?"Good afternoon, Aswin":section}</h1><p>{section==="Overview"?"Here’s what’s happening across your marketplaces today.":"Manage and review your "+section.toLowerCase()+" in one place."}</p></div><div className="welcome-actions"><button className="secondary-button" onClick={()=>setRange(range==="Last 30 days"?"This month":"Last 30 days")}><CalendarDays size={15}/>{range}<ChevronDown size={14}/></button><button className="primary-button" onClick={()=>setSection("Imports")}><Plus size={16}/> Import data</button></div></div>
         {section==="Overview" ? <>
-          <div className="kpi-grid">{kpis.map((k,i)=>{const Icon=k.icon;return <article className="kpi-card" key={k.label}><div className="kpi-top"><span>{k.label}</span><div className="kpi-icon"><Icon size={17}/></div></div><strong>{k.value}</strong><div className="kpi-foot"><span className="positive"><ArrowUpRight size={13}/>{k.change}</span><small>{k.note}</small></div></article>})}</div>
-          <div className="content-grid"><article className="panel sales-panel"><div className="panel-heading"><div><h2>Sales overview</h2><p>Revenue performance across all channels</p></div><button className="select-button" onClick={()=>setRange(range==="Last 30 days"?"This month":"Last 30 days")}>{range}<ChevronDown size={14}/></button></div><div className="chart-summary"><strong>₹1,84,650</strong><span className="positive"><ArrowUpRight size={14}/> 12.8%</span><small>vs previous period</small></div><div className="bar-chart" aria-label="Illustrative sales chart">{bars.map((v,i)=><div className="bar-column" key={i}><div className="bar" style={{height:v+"%"}}/></div>)}</div><div className="chart-labels"><span>Nov 10</span><span>Nov 17</span><span>Nov 24</span><span>Dec 01</span><span>Dec 09</span></div><div className="chart-legend"><span><i/> Gross sales</span><small>Demo visualization · connect data to see actual trends</small></div></article>
+          {overviewError&&<p className="auth-message" role="alert">{overviewError}</p>}{!overview&&!overviewError&&<p className="muted-cell">Loading your real workspace figures…</p>}<div className="kpi-grid">{overviewKpis.map((k,i)=>{const Icon=k.icon;return <article className="kpi-card" key={k.label}><div className="kpi-top"><span>{k.label}</span><div className="kpi-icon"><Icon size={17}/></div></div><strong>{k.value}</strong><div className="kpi-foot"><span className="positive"><ArrowUpRight size={13}/>{k.change}</span><small>{k.note}</small></div></article>})}</div>
+          <div className="content-grid"><article className="panel sales-panel"><div className="panel-heading"><div><h2>Sales overview</h2><p>Revenue performance across all channels</p></div><button className="select-button" onClick={()=>setRange(range==="Last 30 days"?"This month":"Last 30 days")}>{range}<ChevronDown size={14}/></button></div><div className="chart-summary"><strong>{inr(overview?.grossSalesPaise||0)}</strong><span className="positive"><ArrowUpRight size={14}/> Live</span><small>Imported reports · last 30 days</small></div><div className="bar-chart" aria-label="Imported daily sales">{(overview?.dailySales||[]).slice(-28).map((day,i)=>{const max=Math.max(1,...(overview?.dailySales||[]).map(x=>x.amountPaise));return <div className="bar-column" key={day.date} title={day.date+" · "+inr(day.amountPaise)}><div className="bar" style={{height:Math.max(3,day.amountPaise/max*100)+"%"}}/></div>;})}</div><div className="chart-labels"><span>{overview?.since||"—"}</span><span>Daily sales from imported reports</span><span>{new Date().toLocaleDateString("en-IN")}</span></div><div className="chart-legend"><span><i/> Gross sales</span><small>Live imported data</small></div></article>
             <article className="panel channel-panel"><div className="panel-heading"><div><h2>Marketplace mix</h2><p>Sales contribution by channel</p></div><button className="dots-button"><MoreHorizontal size={18}/></button></div><div className="donut-wrap"><div className="donut"><div className="donut-center"><strong>₹1.84L</strong><small>Total sales</small></div></div></div><div className="channel-list"><div><i className="channel-dot flipkart"/> <span>Flipkart</span><b>52%</b><small>₹95,?00</small></div><div><i className="channel-dot meesho"/> <span>Meesho</span><b>31%</b><small>₹57,242</small></div><div><i className="channel-dot amazon"/> <span>Amazon</span><b>17%</b><small>₹31,390</small></div></div><p className="demo-note">Illustrative values · not connected to marketplace accounts</p></article></div>
-          <article className="panel orders-panel"><div className="panel-heading"><div><h2>Recent orders</h2><p>Latest activity from your marketplaces</p></div><button className="text-button" onClick={()=>setSection("Orders")}>View all orders <ArrowUpRight size={14}/></button></div><div className="table-wrap"><table><thead><tr><th>ORDER ID</th><th>PRODUCT</th><th>CHANNEL</th><th>ORDER DATE</th><th>AMOUNT</th><th>STATUS</th></tr></thead><tbody>{filteredOrders.slice(0,5).map(o=><tr key={o.id}><td className="order-id">{o.id}</td><td>{o.product}</td><td><span className="market-tag">{o.channel}</span></td><td className="muted-cell">{o.date}</td><td className="amount-cell">{o.amount}</td><td><span className={`status status-${o.status.toLowerCase()}`}><i/>{o.status}</span></td></tr>)}</tbody></table></div><div className="table-footer"><span>Showing {Math.min(filteredOrders.length,5)} of {filteredOrders.length} demo orders</span><div><button disabled><ChevronLeft size={15}/></button><button>1</button><button disabled><ChevronRight size={15}/></button></div></div></article>
+          <article className="panel orders-panel"><div className="panel-heading"><div><h2>Recent orders</h2><p>Latest activity from your marketplaces</p></div><button className="text-button" onClick={()=>setSection("Orders")}>View all orders <ArrowUpRight size={14}/></button></div><div className="table-wrap"><table><thead><tr><th>ORDER ID</th><th>SKU / ITEM</th><th>CHANNEL</th><th>ORDER DATE</th><th>AMOUNT</th><th>STATUS</th></tr></thead><tbody>{filteredOrders.slice(0,5).map((o,i)=><tr key={o.id+"-"+i}><td className="order-id">{o.id}</td><td>{o.sku||"—"}</td><td><span className="market-tag">{o.marketplace}</span></td><td className="muted-cell">{o.date?new Date(o.date).toLocaleDateString("en-IN"):"—"}</td><td className="amount-cell">{inr(o.amountPaise)}</td><td><span className={`status status-${o.status.toLowerCase().replace(/[^a-z]+/g,"-")}`}><i/>{o.status}</span></td></tr>)}</tbody></table></div><div className="table-footer"><span>Showing {Math.min(filteredOrders.length,5)} of {filteredOrders.length} imported orders</span><div><button disabled><ChevronLeft size={15}/></button><button>1</button><button disabled><ChevronRight size={15}/></button></div></div></article>
           <div className="bottom-grid"><article className="panel"><div className="panel-heading"><div><h2>Needs attention</h2><p>Items that may need your action</p></div><span className="count-pill">3</span></div><div className="attention-list"><div><span className="attention-icon amber"><AlertCircle size={16}/></span><div><b>12 orders need processing</b><small>Review pending orders across channels</small></div><ChevronRight size={16}/></div><div><span className="attention-icon blue"><Boxes size={16}/></span><div><b>4 products running low</b><small>Check stock before the next sale</small></div><ChevronRight size={16}/></div><div><span className="attention-icon purple"><Clock3 size={16}/></span><div><b>2 settlements to reconcile</b><small>Match payout reports with orders</small></div><ChevronRight size={16}/></div></div></article><article className="panel quick-panel"><div className="panel-heading"><div><h2>Quick actions</h2><p>Common tasks, one click away</p></div><Sparkles size={17} className="sparkle"/></div><div className="quick-actions"><button onClick={()=>setSection("Imports")}><span><FileSpreadsheet size={17}/></span><b>Import report</b><small>CSV or Excel</small></button><button onClick={()=>setSection("Products")}><span><Package size={17}/></span><b>Add product</b><small>New catalogue item</small></button><button onClick={()=>setSection("Expenses")}><span><Wallet size={17}/></span><b>Record expense</b><small>Track business costs</small></button></div></article></div>
         </> : <ModuleView section={section} onImport={()=>setSection("Imports")} />}
         <footer className="footer"><span>© 2026 ONS Business Hub</span><span><span className="footer-dot"/> Workspace ready <span className="footer-sep">·</span> Demo data only</span></footer>
