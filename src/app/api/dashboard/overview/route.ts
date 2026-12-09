@@ -82,12 +82,15 @@ export async function GET(request: Request) {
   const paymentOrderKeys = new Set(payments.filter(p => p.external_order_id).map(p => p.marketplace_id + ":" + p.external_order_id));
   const orderKeys = new Set(orders.map(o => o.marketplace_id + ":" + o.external_order_id));
   const uniqueOrderKeys = new Set([...paymentOrderKeys, ...orderKeys]);
-  const grossSalesPaise = payments.length
-    ? payments.reduce((sum, p) => sum + Number(p.sale_amount_paise || 0), 0)
-    : orders.reduce((sum, o) => sum + Number(o.gross_amount_paise || 0), 0);
+  const paymentSales = payments.reduce((sum, p) => sum + Number(p.sale_amount_paise || 0), 0);
+  const orderOnlySales = orders.filter(o => !paymentOrderKeys.has(o.marketplace_id + ":" + o.external_order_id))
+    .reduce((sum, o) => sum + Number(o.gross_amount_paise || 0), 0);
+  const grossSalesPaise = paymentSales + orderOnlySales;
   const refundPaise = payments.reduce((sum, p) => sum + Math.abs(Number(p.refund_amount_paise || 0)), 0);
   const settledPaise = payments.reduce((sum, p) => sum + Number(p.net_settlement_paise || 0), 0);
-  const returnCount = payments.filter(p => p.line_type === "return").length;
+  const returnOrderKeys = new Set(payments.filter(p => p.line_type === "return" && p.external_order_id)
+    .map(p => p.marketplace_id + ":" + p.external_order_id));
+  const returnCount = returnOrderKeys.size;
   const adSpendPaise = ads.reduce((sum, a) => sum + Number(a.spend_paise || 0), 0);
 
   type RecentOrder = { id: string; date: string | null; status: string; marketplace: string; amountPaise: number; sku: string };
@@ -104,7 +107,7 @@ export async function GET(request: Request) {
     const key = payment.marketplace_id + ":" + payment.external_order_id;
     const existing = recentByKey.get(key);
     if (existing) {
-      existing.amountPaise = Math.max(existing.amountPaise, Number(payment.sale_amount_paise || 0));
+      if (!orderKeys.has(key)) existing.amountPaise += Number(payment.sale_amount_paise || 0);
       continue;
     }
     recentByKey.set(key, {
@@ -142,7 +145,7 @@ export async function GET(request: Request) {
   return NextResponse.json({ data: {
     days, since: sinceDate, grossSalesPaise, refundPaise, settledPaise, adSpendPaise,
     orderCount: uniqueOrderKeys.size, returnCount,
-    returnRate: payments.length ? returnCount / payments.length * 100 : 0,
+    returnRate: uniqueOrderKeys.size ? returnCount / uniqueOrderKeys.size * 100 : 0,
     recentOrders, dailySales,
     marketplaces: marketplaceSales,
   }});
