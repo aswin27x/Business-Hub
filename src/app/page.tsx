@@ -6,7 +6,7 @@ import { createClient } from "@/lib/supabase/client";
 import {
   Activity, ArrowUpRight, BarChart3, Bell, Boxes, ChevronDown,
   ChevronLeft, ChevronRight, CircleHelp, CreditCard, FileSpreadsheet, LayoutDashboard,
-  Menu, Package, Plus, Search, Settings2, ShoppingBag, ShoppingCart, Sparkles,
+  Menu, Package, Plus, Search, Settings2, ShoppingBag, ShoppingCart,
   Wallet, X, Download, RefreshCw, CheckCircle2
 } from "lucide-react";
 
@@ -72,12 +72,7 @@ export default function Home() {
 }
 
 
-type MarketplaceSummary = {
-  workspace_id:string; marketplace:string; display_name:string; orders:number; return_lines:number; return_rate_pct:number|null;
-  sale_paise:number; refund_paise:number; commission_paise:number; fixed_fee_paise:number; shipping_fee_paise:number;
-  other_fees_paise:number; tax_on_fees_paise:number; tcs_paise:number; tds_paise:number; net_settlement_paise:number;
-  ads_spend_paise:number; net_after_ads_paise:number;
-};
+type MarketplaceSummary = {workspace_id:string;marketplace:string;display_name:string;orders:number;return_lines:number;return_rate_pct:number|null;net_after_ads_paise:number};
 type DailySale = {workspace_id:string;marketplace:string;day:string;orders:number;returned_orders:number;gross_paise:number};
 type PaymentsDaily = {workspace_id:string;marketplace:string;day:string;orders:number;return_lines:number;sale_paise:number;refund_paise:number;commission_paise:number;fixed_fee_paise:number;shipping_fee_paise:number;other_fees_paise:number;tax_on_fees_paise:number;tcs_paise:number;tds_paise:number;net_settlement_paise:number};
 type AdsDaily = {workspace_id:string;marketplace:string;day:string;ads_spend_paise:number};
@@ -135,7 +130,6 @@ function HomeDashboard() {
   const todayRows=selectedDaily.filter(d=>d.day===today);
   const monthRows=selectedDaily.filter(d=>d.day>=monthStart&&d.day<=today);
   const sum=(rows:DailySale[],key:"orders"|"gross_paise")=>rows.reduce((n,r)=>n+Number(r[key]||0),0);
-  const total=(key:keyof MarketplaceSummary)=>selectedSummary.reduce((n,r)=>n+Number(r[key]||0),0);
   const totalOrders=selectedSummary.reduce((n,r)=>n+Number(r.orders||0),0);
   const returnRate=totalOrders?selectedSummary.reduce((n,r)=>n+Number(r.return_rate_pct||0)*Number(r.orders||0),0)/totalOrders:0;
   const fromDate=period==="7 days"?new Date(Date.UTC(Number(today.slice(0,4)),Number(today.slice(5,7))-1,Number(today.slice(8,10))-6)).toISOString().slice(0,10):period==="30 days"?new Date(Date.UTC(Number(today.slice(0,4)),Number(today.slice(5,7))-1,Number(today.slice(8,10))-29)).toISOString().slice(0,10):period==="This month"?monthStart:"0000-01-01";
