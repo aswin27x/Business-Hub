@@ -79,6 +79,8 @@ type MarketplaceSummary = {
   ads_spend_paise:number; net_after_ads_paise:number;
 };
 type DailySale = {workspace_id:string;marketplace:string;day:string;orders:number;returned_orders:number;gross_paise:number};
+type PaymentsDaily = {workspace_id:string;marketplace:string;day:string;orders:number;return_lines:number;sale_paise:number;refund_paise:number;commission_paise:number;fixed_fee_paise:number;shipping_fee_paise:number;other_fees_paise:number;tax_on_fees_paise:number;tcs_paise:number;tds_paise:number;net_settlement_paise:number};
+type AdsDaily = {workspace_id:string;marketplace:string;day:string;ads_spend_paise:number};
 type SkuPerformance = {workspace_id:string;sku:string;title:string;orders:number;units:number;revenue_paise:number;returned_orders:number;return_rate_pct:number|null;unit_cost_paise:number|null;gross_profit_paise:number|null};
 const moneyINR=(paise:number|null|undefined)=>"₹"+((Number(paise||0))/100).toLocaleString("en-IN",{maximumFractionDigits:2,minimumFractionDigits:0});
 const dateInIndia=()=>{const parts=new Intl.DateTimeFormat("en-GB",{timeZone:"Asia/Kolkata",year:"numeric",month:"2-digit",day:"2-digit"}).formatToParts(new Date());const part=(type:string)=>parts.find(p=>p.type===type)?.value||"";return part("year")+"-"+part("month")+"-"+part("day");};
@@ -87,6 +89,8 @@ function HomeDashboard() {
   const supabase=useMemo(()=>createClient(),[]);
   const [summary,setSummary]=useState<MarketplaceSummary[]>([]);
   const [daily,setDaily]=useState<DailySale[]>([]);
+  const [paymentsDaily,setPaymentsDaily]=useState<PaymentsDaily[]>([]);
+  const [adsDaily,setAdsDaily]=useState<AdsDaily[]>([]);
   const [skus,setSkus]=useState<SkuPerformance[]>([]);
   const [workspaceId,setWorkspaceId]=useState("");
   const [marketplace,setMarketplace]=useState("all");
@@ -105,21 +109,27 @@ function HomeDashboard() {
       if(memberError)throw memberError;
       if(!member?.workspace_id){setSummary([]);setDaily([]);setSkus([]);setWorkspaceId("");return;}
       setWorkspaceId(member.workspace_id);
-      const [summaryResult,dailyResult,skuResult]=await Promise.all([
-        supabase.from("v_marketplace_summary").select("workspace_id,marketplace,display_name,orders,return_lines,return_rate_pct,sale_paise,refund_paise,commission_paise,fixed_fee_paise,shipping_fee_paise,other_fees_paise,tax_on_fees_paise,tcs_paise,tds_paise,net_settlement_paise,ads_spend_paise,net_after_ads_paise").eq("workspace_id",member.workspace_id),
+      const [summaryResult,dailyResult,paymentsResult,adsResult,skuResult]=await Promise.all([
+        supabase.from("v_marketplace_summary").select("workspace_id,marketplace,display_name,orders,return_lines,return_rate_pct,net_after_ads_paise").eq("workspace_id",member.workspace_id),
         supabase.from("v_daily_sales").select("workspace_id,marketplace,day,orders,returned_orders,gross_paise").eq("workspace_id",member.workspace_id).order("day",{ascending:true}),
+        supabase.from("v_payments_daily").select("workspace_id,marketplace,day,orders,return_lines,sale_paise,refund_paise,commission_paise,fixed_fee_paise,shipping_fee_paise,other_fees_paise,tax_on_fees_paise,tcs_paise,tds_paise,net_settlement_paise").eq("workspace_id",member.workspace_id).order("day",{ascending:true}),
+        supabase.from("v_ads_daily").select("workspace_id,marketplace,day,ads_spend_paise").eq("workspace_id",member.workspace_id).order("day",{ascending:true}),
         supabase.from("v_sku_performance").select("workspace_id,sku,title,orders,units,revenue_paise,returned_orders,return_rate_pct,unit_cost_paise,gross_profit_paise").eq("workspace_id",member.workspace_id).order("revenue_paise",{ascending:false}),
       ]);
       if(summaryResult.error)throw summaryResult.error;
       if(dailyResult.error)throw dailyResult.error;
+      if(paymentsResult.error)throw paymentsResult.error;
+      if(adsResult.error)throw adsResult.error;
       if(skuResult.error)throw skuResult.error;
-      setSummary(summaryResult.data||[]);setDaily(dailyResult.data||[]);setSkus(skuResult.data||[]);
+      setSummary(summaryResult.data||[]);setDaily(dailyResult.data||[]);setPaymentsDaily(paymentsResult.data||[]);setAdsDaily(adsResult.data||[]);setSkus(skuResult.data||[]);
     } catch(e) {setError(e instanceof Error?e.message:"Could not load dashboard views.");}
     finally {setLoading(false);}
   },[supabase]);
   useEffect(()=>{void loadDashboard();},[loadDashboard]);
   const selectedSummary=summary.filter(s=>marketplace==="all"||s.marketplace===marketplace);
   const selectedDaily=daily.filter(d=>marketplace==="all"||d.marketplace===marketplace);
+  const selectedPayments=paymentsDaily.filter(d=>marketplace==="all"||d.marketplace===marketplace);
+  const selectedAds=adsDaily.filter(d=>marketplace==="all"||d.marketplace===marketplace);
   const today=dateInIndia();
   const monthStart=today.slice(0,7)+"-01";
   const todayRows=selectedDaily.filter(d=>d.day===today);
@@ -130,13 +140,19 @@ function HomeDashboard() {
   const returnRate=totalOrders?selectedSummary.reduce((n,r)=>n+Number(r.return_rate_pct||0)*Number(r.orders||0),0)/totalOrders:0;
   const fromDate=period==="7 days"?new Date(Date.UTC(Number(today.slice(0,4)),Number(today.slice(5,7))-1,Number(today.slice(8,10))-6)).toISOString().slice(0,10):period==="30 days"?new Date(Date.UTC(Number(today.slice(0,4)),Number(today.slice(5,7))-1,Number(today.slice(8,10))-29)).toISOString().slice(0,10):period==="This month"?monthStart:"0000-01-01";
   const chartRows=selectedDaily.filter(d=>d.day>=fromDate&&d.day<=today);
+  const periodPayments=selectedPayments.filter(d=>d.day>=fromDate&&d.day<=today);
+  const periodAds=selectedAds.filter(d=>d.day>=fromDate&&d.day<=today);
+  const paymentTotal=(key:keyof PaymentsDaily)=>periodPayments.reduce((n,r)=>n+Number(r[key]||0),0);
+  const adsSpend=periodAds.reduce((n,r)=>n+Number(r.ads_spend_paise||0),0);
+  const netSettlement=paymentTotal("net_settlement_paise");
+  const netAfterAds=netSettlement-adsSpend;
   const chartMap=new Map<string,number>();
   chartRows.forEach(d=>chartMap.set(d.day,(chartMap.get(d.day)||0)+Number(d.gross_paise||0)));
   const chart=[...chartMap.entries()].sort(([a],[b])=>a.localeCompare(b));
   const maxChart=Math.max(1,...chart.map(x=>x[1]));
   const breakdown=[
-    ["Sale","sale_paise"],["Refunds","refund_paise"],["Commission","commission_paise"],["Fixed fee","fixed_fee_paise"],["Shipping","shipping_fee_paise"],["Other fees","other_fees_paise"],["Tax on fees","tax_on_fees_paise"],["TCS","tcs_paise"],["TDS","tds_paise"],["Ads","ads_spend_paise"]
-  ] as [string,keyof MarketplaceSummary][];
+    ["Sale","sale_paise"],["Refunds","refund_paise"],["Commission","commission_paise"],["Fixed fee","fixed_fee_paise"],["Shipping","shipping_fee_paise"],["Other fees","other_fees_paise"],["Tax on fees","tax_on_fees_paise"],["TCS","tcs_paise"],["TDS","tds_paise"]
+  ] as [string,keyof PaymentsDaily][];
   async function saveCost(sku:SkuPerformance) {
     const raw=costInputs[sku.sku]??"";
     const value=Number(raw);
@@ -153,9 +169,9 @@ function HomeDashboard() {
     {label:"Today sales",value:moneyINR(sum(todayRows,"gross_paise")),note:"Today · "+today},
     {label:"This month orders",value:sum(monthRows,"orders").toLocaleString("en-IN"),note:"Since "+monthStart},
     {label:"This month sales",value:moneyINR(sum(monthRows,"gross_paise")),note:"Since "+monthStart},
-    {label:"Net settlement",value:moneyINR(total("net_settlement_paise")),note:"All imported history"},
-    {label:"Ads spend",value:moneyINR(total("ads_spend_paise")),note:"All imported history"},
-    {label:"Net after ads",value:moneyINR(total("net_after_ads_paise")),note:"All imported history"},
+    {label:"Net settlement",value:moneyINR(netSettlement),note:period+" · selected marketplace"},
+    {label:"Ads spend",value:moneyINR(adsSpend),note:period+" · selected marketplace"},
+    {label:"Net after ads",value:moneyINR(netAfterAds),note:period+" · selected marketplace"},
     {label:"Return rate",value:returnRate.toFixed(1)+"%",note:"Return lines / marketplace orders"},
   ];
   return <div className="home-dashboard">
@@ -169,9 +185,8 @@ function HomeDashboard() {
         <div className="bar-chart dashboard-chart" aria-label="Daily sales chart">{chart.map(([day,amount])=><div className="bar-column" key={day} title={day+" · "+moneyINR(amount)}><div className="bar" style={{height:Math.max(3,amount/maxChart*100)+"%"}}/></div>)}</div>
         <div className="chart-labels"><span>{chart[0]?.[0]||"—"}</span><span>{chart.length} sales days</span><span>{chart[chart.length-1]?.[0]||"—"}</span></div>
       </article>
-      <article className="panel money-panel"><div className="panel-heading"><div><h2>Where my money goes</h2><p>All imported history · selected marketplace</p></div></div>
-        <div className="money-breakdown">{breakdown.map(([label,key])=><div key={key}><span>{label}</span><b>{moneyINR(total(key))}</b></div>)}<div className="money-net"><span>Net after ads</span><b>{moneyINR(total("net_after_ads_paise"))}</b></div></div>
-        <small className="dashboard-footnote">The marketplace summary view is lifetime-only; fees and settlement figures cannot be narrowed to the chart date range using the supplied views.</small>
+      <article className="panel money-panel"><div className="panel-heading"><div><h2>Where my money goes</h2><p>{period} · selected marketplace · Asia/Kolkata days</p></div></div>
+        <div className="money-breakdown">{breakdown.map(([label,key])=><div key={key}><span>{label}</span><b>{moneyINR(paymentTotal(key))}</b></div>)}<div><span>Ads</span><b>{moneyINR(adsSpend)}</b></div><div className="money-net"><span>Net after ads</span><b>{moneyINR(netAfterAds)}</b></div></div>
       </article>
     </div>
     <article className="panel marketplace-panel"><div className="panel-heading"><div><h2>Marketplace performance</h2><p>Net after advertising · negative values need attention</p></div></div>
