@@ -37,8 +37,22 @@ export async function POST(request:Request) {
   if(membershipError)return NextResponse.json({error:membershipError.message},{status:500});
   let workspaceId=membership?.workspace_id;
   if(!workspaceId){
-    const response=await fetch(new URL("/api/workspace",request.url),{headers:{cookie:request.headers.get("cookie")||""}});
-    const payload=await response.json(); if(!response.ok)return NextResponse.json(payload,{status:response.status}); workspaceId=payload.workspace.id;
+    // Create the workspace in this request instead of calling our own API route.
+    // A server-side self-fetch can stall on serverless deployments.
+    const {data:workspace,error:workspaceError}=await supabase
+      .from("workspaces")
+      .insert({name:"ONS FAST FREIGHT",owner_id:user.id})
+      .select("id")
+      .single();
+    if(workspaceError)return NextResponse.json({error:`Workspace setup failed: ${workspaceError.message}`},{status:500});
+    workspaceId=workspace.id;
+    const defaults=[
+      {workspace_id:workspaceId,code:"flipkart",display_name:"Flipkart"},
+      {workspace_id:workspaceId,code:"meesho",display_name:"Meesho"},
+      {workspace_id:workspaceId,code:"amazon",display_name:"Amazon"},
+    ];
+    const {error:defaultsError}=await supabase.from("marketplaces").upsert(defaults,{onConflict:"workspace_id,code"});
+    if(defaultsError)return NextResponse.json({error:`Marketplace setup failed: ${defaultsError.message}`},{status:500});
   }
   const {data:marketplace,error:marketError}=await supabase.from("marketplaces").upsert({workspace_id:workspaceId,code:marketplaceCode,display_name:marketplaceCode[0].toUpperCase()+marketplaceCode.slice(1)},{onConflict:"workspace_id,code"}).select("id").single();
   if(marketError)return NextResponse.json({error:marketError.message},{status:500});
