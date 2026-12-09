@@ -6,6 +6,7 @@ export const runtime = "nodejs";
 type PaymentRow = {
   external_order_id: string | null;
   order_date: string | null;
+  due_date: string | null;
   line_type: string | null;
   sale_amount_paise: number | null;
   refund_amount_paise: number | null;
@@ -24,7 +25,9 @@ type OrderRow = {
 };
 type AdRow = { spend_paise: number | null; report_date: string | null };
 
-async function readAll<T>(query: any): Promise<{ rows: T[]; error: string | null }> {
+type PagedQuery<T> = { range(from: number, to: number): PromiseLike<{ data: T[] | null; error: { message: string } | null }> };
+
+async function readAll<T>(query: PagedQuery<T>): Promise<{ rows: T[]; error: string | null }> {
   const rows: T[] = [];
   for (let from = 0; ; from += 1000) {
     const { data, error } = await query.range(from, from + 999);
@@ -57,11 +60,11 @@ export async function GET(request: Request) {
 
   const [paymentResult, orderResult, adResult, marketplaceResult] = await Promise.all([
     readAll<PaymentRow>(supabase.from("order_payments")
-      .select("external_order_id,order_date,line_type,sale_amount_paise,refund_amount_paise,net_settlement_paise,marketplace_id,created_at")
-      .eq("workspace_id", workspaceId).gte("created_at", sinceDate + "T00:00:00.000Z").order("created_at", { ascending: false })),
+      .select("external_order_id,order_date,due_date,line_type,sale_amount_paise,refund_amount_paise,net_settlement_paise,marketplace_id,created_at")
+      .eq("workspace_id", workspaceId).order("created_at", { ascending: false })),
     readAll<OrderRow>(supabase.from("orders")
       .select("id,external_order_id,order_date,status,gross_amount_paise,marketplace_id,created_at")
-      .eq("workspace_id", workspaceId).gte("created_at", sinceDate + "T00:00:00.000Z").order("created_at", { ascending: false })),
+      .eq("workspace_id", workspaceId).order("created_at", { ascending: false })),
     readAll<AdRow>(supabase.from("ad_campaigns")
       .select("spend_paise,report_date").eq("workspace_id", workspaceId).gte("report_date", sinceDate)),
     supabase.from("marketplaces").select("id,code,display_name").eq("workspace_id", workspaceId),
@@ -71,8 +74,9 @@ export async function GET(request: Request) {
   }
   if (marketplaceResult.error) return NextResponse.json({ error: marketplaceResult.error.message }, { status: 500 });
 
-  const payments = paymentResult.rows;
-  const orders = orderResult.rows;
+  const inRange = (value: string | null | undefined) => Boolean(value && value.slice(0, 10) >= sinceDate);
+  const payments = paymentResult.rows.filter(p => inRange(p.order_date || p.due_date || p.created_at));
+  const orders = orderResult.rows.filter(o => inRange(o.order_date || o.created_at));
   const ads = adResult.rows;
   const marketplaceById = new Map((marketplaceResult.data || []).map(m => [m.id, m.display_name]));
   const paymentOrderKeys = new Set(payments.filter(p => p.external_order_id).map(p => p.marketplace_id + ":" + p.external_order_id));
@@ -86,7 +90,8 @@ export async function GET(request: Request) {
   const returnCount = payments.filter(p => p.line_type === "return").length;
   const adSpendPaise = ads.reduce((sum, a) => sum + Number(a.spend_paise || 0), 0);
 
-  const recentByKey = new Map<string, any>();
+  type RecentOrder = { id: string; date: string | null; status: string; marketplace: string; amountPaise: number; sku: string };
+  const recentByKey = new Map<string, RecentOrder>();
   for (const order of orders) {
     const key = order.marketplace_id + ":" + order.external_order_id;
     recentByKey.set(key, {
@@ -103,7 +108,7 @@ export async function GET(request: Request) {
       continue;
     }
     recentByKey.set(key, {
-      id: payment.external_order_id || "—", date: payment.order_date || payment.created_at,
+      id: payment.external_order_id || "—", date: payment.order_date || payment.due_date || payment.created_at,
       status: payment.line_type === "return" ? "Return" : "Payment report",
       marketplace: marketplaceById.get(payment.marketplace_id || "") || "Marketplace",
       amountPaise: Number(payment.sale_amount_paise || 0), sku: "",
@@ -112,7 +117,7 @@ export async function GET(request: Request) {
   const recentOrders = [...recentByKey.values()].sort((a,b) => String(b.date || "").localeCompare(String(a.date || ""))).slice(0, 8);
   const daily = new Map<string, number>();
   for (const payment of payments) {
-    const date = (payment.order_date || payment.created_at || "").slice(0, 10);
+    const date = (payment.order_date || payment.due_date || payment.created_at || "").slice(0, 10);
     if (date) daily.set(date, (daily.get(date) || 0) + Number(payment.sale_amount_paise || 0));
   }
   if (!payments.length) {
