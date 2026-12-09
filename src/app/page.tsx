@@ -104,20 +104,40 @@ function ImportOrders() {
   const [busy,setBusy]=useState(false);
   const [message,setMessage]=useState("");
   const [error,setError]=useState(false);
-  async function submit(event:React.FormEvent<HTMLFormElement>) {
-    event.preventDefault();
+  const [preview,setPreview]=useState<null|{
+    fileName:string;totalRows:number;validRows:number;failedRows:number;totalSalesPaise:number;
+    sampleRows:{orderId:string;orderDate:string;status:string;amountPaise:number;sku:string;quantity:number}[];
+    failures:{row:number;reason:string}[];
+  }>(null);
+  async function run(mode:"preview"|"import") {
     if(!file){setError(true);setMessage("Choose a CSV file first.");return;}
     setBusy(true);setMessage("");setError(false);
-    const body=new FormData();body.append("file",file);body.append("marketplace",marketplace);
+    const body=new FormData();body.append("file",file);body.append("marketplace",marketplace);body.append("mode",mode);
     try {
       const response=await fetch("/api/import/orders",{method:"POST",body});
       const result=await response.json();
       if(!response.ok)throw new Error(result.error||"Import failed.");
-      setMessage(result.duplicateFile?"This report was already imported.":`Imported ${result.imported} orders. ${result.skipped} rows skipped.`);
-      setFile(null);
-      const input=document.getElementById("orders-csv") as HTMLInputElement|null;if(input)input.value="";
-    } catch(e) {setError(true);setMessage(e instanceof Error?e.message:"Import failed.");}
-    finally {setBusy(false);}
+      if(mode==="preview"){setPreview(result.preview);}
+      else {setMessage(`Imported ${result.imported} orders. ${result.skipped} rows failed validation.`);setPreview(null);setFile(null);const input=document.getElementById("orders-csv") as HTMLInputElement|null;if(input)input.value="";}
+    } catch(e){setError(true);setMessage(e instanceof Error?e.message:"Import failed.");}
+    finally{setBusy(false);}
   }
-  return <section className="panel module-panel"><div className="module-empty import-content"><div className="empty-icon"><FileSpreadsheet size={25}/></div><h3>Import marketplace orders</h3><p>Start with an order CSV export. The importer recognises common order ID, date, status and amount column names, stores the original row data, and prevents duplicate orders.</p><form onSubmit={submit} className="auth-form import-form"><label>Marketplace<select value={marketplace} onChange={e=>setMarketplace(e.target.value)}><option value="flipkart">Flipkart</option><option value="meesho">Meesho</option><option value="amazon">Amazon</option></select></label><label>CSV report<input id="orders-csv" type="file" accept=".csv,text/csv" onChange={e=>setFile(e.target.files?.[0]||null)} required/></label><button className="primary-button auth-submit" disabled={busy}>{busy?"Importing…":"Upload and import orders"}</button></form>{message&&<p className={error?"auth-message":"import-success"} role="status">{message}</p>}<small>CSV only for this first release · maximum 10 MB. Excel and marketplace-specific column mapping are next.</small></div></section>;
+  return <section className="panel module-panel"><div className="module-empty import-content"><div className="empty-icon"><FileSpreadsheet size={25}/></div><h3>Import marketplace orders</h3><p>Preview your marketplace report before importing. Check the first five rows, total sales and rows that could not be parsed.</p>
+    <form onSubmit={e=>{e.preventDefault();void run("preview");}} className="auth-form import-form">
+      <label>Marketplace<select value={marketplace} onChange={e=>{setMarketplace(e.target.value);setPreview(null);setMessage("");}}><option value="flipkart">Flipkart</option><option value="meesho">Meesho</option><option value="amazon">Amazon</option></select></label>
+      <label>CSV report<input id="orders-csv" type="file" accept=".csv,text/csv" onChange={e=>{setFile(e.target.files?.[0]||null);setPreview(null);setMessage("");}} required/></label>
+      <button className="primary-button auth-submit" disabled={busy}>{busy?"Checking…":"Preview import"}</button>
+    </form>
+    {message&&<p className={error?"auth-message":"import-success"} role="status">{message}</p>}
+    {preview&&<div className="table-wrap">
+      <h3>Import preview</h3><p>{preview.fileName} · {preview.validRows} valid / {preview.totalRows} total · {preview.failedRows} failed</p>
+      <p><b>Total sales: ₹{(preview.totalSalesPaise/100).toLocaleString("en-IN",{minimumFractionDigits:2,maximumFractionDigits:2})}</b></p>
+      <table><thead><tr><th>ORDER ID</th><th>DATE</th><th>STATUS</th><th>SKU</th><th>QTY</th><th>AMOUNT</th></tr></thead><tbody>
+        {preview.sampleRows.map(r=><tr key={r.orderId}><td>{r.orderId}</td><td>{new Date(r.orderDate).toLocaleDateString("en-IN",{timeZone:"Asia/Kolkata"})}</td><td>{r.status}</td><td>{r.sku}</td><td>{r.quantity}</td><td>₹{(r.amountPaise/100).toLocaleString("en-IN",{minimumFractionDigits:2})}</td></tr>)}
+      </tbody></table>
+      {preview.failures.length>0&&<div><h4>Rows that failed to parse</h4>{preview.failures.slice(0,10).map(f=><p key={f.row}>Row {f.row}: {f.reason}</p>)}</div>}
+      <button className="primary-button auth-submit" disabled={busy||preview.validRows===0} onClick={()=>void run("import")}>{busy?"Importing…":`Confirm and import ${preview.validRows} orders`}</button>
+    </div>}
+    <small>CSV only · maximum 10 MB. Amazon and Meesho mappings require verified sample exports.</small>
+  </div></section>;
 }
