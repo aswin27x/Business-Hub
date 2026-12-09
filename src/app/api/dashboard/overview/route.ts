@@ -126,12 +126,24 @@ export async function GET(request: Request) {
       if (date) daily.set(date, (daily.get(date) || 0) + Number(order.gross_amount_paise || 0));
     }
   }
+  const salesByMarketplace = new Map<string, number>();
+  for (const payment of payments) {
+    if (!payment.marketplace_id) continue;
+    salesByMarketplace.set(payment.marketplace_id, (salesByMarketplace.get(payment.marketplace_id) || 0) + Number(payment.sale_amount_paise || 0));
+  }
+  if (!payments.length) {
+    for (const order of orders) {
+      if (!order.marketplace_id) continue;
+      salesByMarketplace.set(order.marketplace_id, (salesByMarketplace.get(order.marketplace_id) || 0) + Number(order.gross_amount_paise || 0));
+    }
+  }
+  const marketplaceSales = (marketplaceResult.data || []).map(m => ({ id: m.id, code: m.code, name: m.display_name, salesPaise: salesByMarketplace.get(m.id) || 0 }));
   const dailySales = [...daily.entries()].sort(([a],[b]) => a.localeCompare(b)).map(([date, amountPaise]) => ({ date, amountPaise }));
   return NextResponse.json({ data: {
     days, since: sinceDate, grossSalesPaise, refundPaise, settledPaise, adSpendPaise,
     orderCount: uniqueOrderKeys.size, returnCount,
     returnRate: payments.length ? returnCount / payments.length * 100 : 0,
     recentOrders, dailySales,
-    marketplaces: (marketplaceResult.data || []).map(m => ({ id: m.id, code: m.code, name: m.display_name })),
+    marketplaces: marketplaceSales,
   }});
 }
