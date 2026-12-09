@@ -157,7 +157,7 @@ export function parsePaymentReport(buffer:Buffer,fileName:string):ParsedReport{
     if(names.includes("orderpayments")&&names.includes("adscost")){out.kind="meesho";parseMeesho(wb,out);}
     else if(names.includes("orders")&&names.includes("ads")){out.kind="flipkart";parseFlipkart(wb,out);}
     else throw new Error("Unrecognised report workbook. Sheet names and headers do not match a supported Flipkart or Meesho payment report.");
-    out.rows=out.payments.length+out.ads.length+out.settlements.length+out.orders.length+out.skipped+out.failures.length;
+    out.rows=out.payments.length+out.ads.length+out.skipped+out.failures.length;
   }else throw new Error("Supported payment report formats are XLSX, XLS, TSV and TXT.");
   out.totals.sale=out.payments.reduce((s,p)=>s+p.sale,0);
   out.totals.refund=out.payments.reduce((s,p)=>s+p.refund,0);
