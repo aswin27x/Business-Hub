@@ -1,14 +1,13 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
 import {
   Activity, ArrowUpRight, BarChart3, Bell, Boxes, ChevronDown,
   ChevronLeft, ChevronRight, CircleHelp, CreditCard, FileSpreadsheet, LayoutDashboard,
   Menu, Package, Plus, Search, Settings2, ShoppingBag, ShoppingCart, Sparkles,
-  Wallet, X, IndianRupee, CalendarDays, Download,
-  RefreshCw, CheckCircle2, Clock3, AlertCircle
+  Wallet, X, CalendarDays, Download, RefreshCw, CheckCircle2, Clock3, AlertCircle
 } from "lucide-react";
 
 type Section = "Overview" | "Orders" | "Returns" | "Inventory" | "Settlements" | "Expenses" | "Ads" | "GST" | "Products" | "Imports";
@@ -24,21 +23,10 @@ const nav: { label: Section; icon: typeof LayoutDashboard; group: string }[] = [
   { label: "Products", icon: Package, group: "CATALOG" },
   { label: "Imports", icon: Download, group: "CATALOG" },
 ];
-type OverviewData = {
-  days:number; since:string; grossSalesPaise:number; refundPaise:number; settledPaise:number; adSpendPaise:number;
-  orderCount:number; returnCount:number; returnRate:number;
-  recentOrders:{id:string;date:string|null;status:string;marketplace:string;amountPaise:number;sku:string}[];
-  dailySales:{date:string;amountPaise:number}[];
-  marketplaces:{id:string;code:string;name:string;salesPaise:number}[];
-};
-const inr=(paise:number)=>"₹"+(paise/100).toLocaleString("en-IN",{maximumFractionDigits:2,minimumFractionDigits:2});
-
 export default function Home() {
   const router = useRouter();
   const [authReady, setAuthReady] = useState(false);
   const [workspaceName, setWorkspaceName] = useState("ONS FAST FREIGHT");
-  const [overview, setOverview] = useState<OverviewData|null>(null);
-  const [overviewError, setOverviewError] = useState("");
   useEffect(() => {
     const supabase = createClient();
     let active = true;
@@ -58,29 +46,9 @@ export default function Home() {
     return () => { active = false; listener.subscription.unsubscribe(); };
   }, [router]);
   const [section, setSection] = useState<Section>("Overview");
-  const [range, setRange] = useState("All time");
   const [mobileOpen, setMobileOpen] = useState(false);
-  const [query, setQuery] = useState("");
-  const filteredOrders = useMemo(() => (overview?.recentOrders || []).filter(o => (o.id + o.marketplace + o.status + o.sku).toLowerCase().includes(query.toLowerCase())), [overview, query]);
-  const overviewKpis = [
-    { label:"Gross sales", value:inr(overview?.grossSalesPaise||0), change:"", up:true, note:"Imported payment/order reports", icon:IndianRupee },
-    { label:"Orders", value:(overview?.orderCount||0).toLocaleString("en-IN"), change:"", up:true, note:"Unique marketplace orders", icon:ShoppingBag },
-    { label:"Settled amount", value:inr(overview?.settledPaise||0), change:"", up:true, note:"Net from payment reports", icon:Wallet },
-    { label:"Return rate", value:(overview?.returnRate||0).toFixed(1)+"%", change:"", up:true, note:(overview?.returnCount||0)+" return payment lines", icon:RefreshCw },
-  ];
 
-  useEffect(() => {
-    if (!authReady) return;
-    let active = true;
-    setOverviewError("");
-    const days = range === "All time" ? 0 : range === "This month" ? new Date().getDate() : 30;
-    fetch(`/api/dashboard/overview?days=${days}`).then(async response => {
-      const payload = await response.json();
-      if (!response.ok) throw new Error(payload.error || "Could not load dashboard data.");
-      if (active) setOverview(payload.data);
-    }).catch(error => { if (active) setOverviewError(error instanceof Error ? error.message : "Could not load dashboard data."); });
-    return () => { active = false; };
-  }, [authReady, range]);
+
 
   if (!authReady) return <main className="auth-shell"><div className="auth-card">Loading your secure workspace…</div></main>;
   return <main className="app-shell">
@@ -94,18 +62,128 @@ export default function Home() {
     <section className="main-area">
       <header className="topbar"><div className="top-left"><button className="menu-button" onClick={()=>setMobileOpen(true)}><Menu size={20}/></button><div className="breadcrumbs">Workspace <ChevronRight size={14}/> <b>{section}</b></div></div><div className="top-actions"><div className="search-box"><Search size={16}/><input placeholder="Search anything..." value={query} onChange={e=>setQuery(e.target.value)}/><kbd>⌘ K</kbd></div><button className="icon-button" aria-label="Notifications"><Bell size={18}/><i/></button><div className="top-avatar">A</div></div></header>
       <div className="page-content">
-        <div className="welcome-row"><div><div className="eyebrow"><span className="live-dot"/> YOUR BUSINESS AT A GLANCE</div><h1>{section==="Overview"?"Good afternoon, Aswin":section}</h1><p>{section==="Overview"?"Here’s what’s happening across your imported marketplace reports.":"Manage and review your "+section.toLowerCase()+" in one place."}</p></div><div className="welcome-actions"><button className="secondary-button" onClick={()=>setRange(range==="All time"?"Last 30 days":range==="Last 30 days"?"This month":"All time")}><CalendarDays size={15}/>{range}<ChevronDown size={14}/></button><button className="primary-button" onClick={()=>setSection("Imports")}><Plus size={16}/> Import data</button></div></div>
-        {section==="Overview" ? <>
-          {overviewError&&<p className="auth-message" role="alert">{overviewError}</p>}{!overview&&!overviewError&&<p className="muted-cell">Loading your real workspace figures…</p>}<div className="kpi-grid">{overviewKpis.map((k)=>{const Icon=k.icon;return <article className="kpi-card" key={k.label}><div className="kpi-top"><span>{k.label}</span><div className="kpi-icon"><Icon size={17}/></div></div><strong>{k.value}</strong><div className="kpi-foot"><span className="positive"><ArrowUpRight size={13}/>{k.change}</span><small>{k.note}</small></div></article>})}</div>
-          <div className="content-grid"><article className="panel sales-panel"><div className="panel-heading"><div><h2>Sales overview</h2><p>Revenue performance across imported marketplace reports</p></div><button className="select-button" onClick={()=>setRange(range==="Last 30 days"?"This month":"Last 30 days")}>{range}<ChevronDown size={14}/></button></div><div className="chart-summary"><strong>{inr(overview?.grossSalesPaise||0)}</strong><span className="positive"><ArrowUpRight size={14}/> Live</span><small>{range==="All time"?"All imported history":`Last ${overview?.days||30} days`}</small></div><div className="bar-chart" aria-label="Imported daily sales">{(overview?.dailySales||[]).slice(-28).map((day)=>{const max=Math.max(1,...(overview?.dailySales||[]).map(x=>x.amountPaise));return <div className="bar-column" key={day.date} title={day.date+" · "+inr(day.amountPaise)}><div className="bar" style={{height:Math.max(3,day.amountPaise/max*100)+"%"}}/></div>;})}</div><div className="chart-labels"><span>{overview?.since||"—"}</span><span>Daily sales from imported reports</span><span>{new Date().toLocaleDateString("en-IN")}</span></div><div className="chart-legend"><span><i/> Gross sales</span><small>Live imported data</small></div></article>
-            <article className="panel channel-panel"><div className="panel-heading"><div><h2>Marketplace mix</h2><p>Imported gross sales by channel</p></div></div><div className="channel-list">{(overview?.marketplaces||[]).map(m=><div key={m.id}><i className={`channel-dot ${m.code}`}/> <span>{m.name}</span><b>{overview?.grossSalesPaise?((m.salesPaise/overview.grossSalesPaise)*100).toFixed(1):"0.0"}%</b><small>{inr(m.salesPaise)}</small></div>)}</div><p className="demo-note">Calculated from imported payment/order reports.</p></article></div>
-          <article className="panel orders-panel"><div className="panel-heading"><div><h2>Recent orders</h2><p>Latest activity from your marketplaces</p></div><button className="text-button" onClick={()=>setSection("Orders")}>View all orders <ArrowUpRight size={14}/></button></div><div className="table-wrap"><table><thead><tr><th>ORDER ID</th><th>SKU / ITEM</th><th>CHANNEL</th><th>ORDER DATE</th><th>AMOUNT</th><th>STATUS</th></tr></thead><tbody>{filteredOrders.slice(0,5).map((o,i)=><tr key={o.id+"-"+i}><td className="order-id">{o.id}</td><td>{o.sku||"—"}</td><td><span className="market-tag">{o.marketplace}</span></td><td className="muted-cell">{o.date?new Date(o.date).toLocaleDateString("en-IN"):"—"}</td><td className="amount-cell">{inr(o.amountPaise)}</td><td><span className={`status status-${o.status.toLowerCase().replace(/[^a-z]+/g,"-")}`}><i/>{o.status}</span></td></tr>)}</tbody></table></div><div className="table-footer"><span>Showing {Math.min(filteredOrders.length,5)} of {filteredOrders.length} imported orders</span><div><button disabled><ChevronLeft size={15}/></button><button>1</button><button disabled><ChevronRight size={15}/></button></div></div></article>
-          <div className="bottom-grid"><article className="panel"><div className="panel-heading"><div><h2>Business snapshot</h2><p>Calculated from imported reports</p></div><span className="count-pill">Live</span></div><div className="attention-list"><div><span className="attention-icon amber"><AlertCircle size={16}/></span><div><b>Refunds: {inr(overview?.refundPaise||0)}</b><small>Refund amounts recorded in payment reports</small></div></div><div><span className="attention-icon blue"><Boxes size={16}/></span><div><b>Net ad wallet movement: {inr(overview?.adSpendPaise||0)}</b><small>Net of wallet redeems and reversals from imported ad reports</small></div></div><div><span className="attention-icon purple"><Clock3 size={16}/></span><div><b>Net settlements: {inr(overview?.settledPaise||0)}</b><small>Net payout amount from payment lines</small></div></div></div></article><article className="panel quick-panel"><div className="panel-heading"><div><h2>Quick actions</h2><p>Common tasks, one click away</p></div><Sparkles size={17} className="sparkle"/></div><div className="quick-actions"><button onClick={()=>setSection("Imports")}><span><FileSpreadsheet size={17}/></span><b>Import report</b><small>CSV or Excel</small></button><button onClick={()=>setSection("Products")}><span><Package size={17}/></span><b>Add product</b><small>New catalogue item</small></button><button onClick={()=>setSection("Expenses")}><span><Wallet size={17}/></span><b>Record expense</b><small>Track business costs</small></button></div></article></div>
-        </> : <ModuleView section={section} onImport={()=>setSection("Imports")} />}
+        <div className="welcome-row"><div><div className="eyebrow"><span className="live-dot"/> YOUR BUSINESS AT A GLANCE</div><h1>{section==="Overview"?"Good afternoon, Aswin":section}</h1><p>{section==="Overview"?"Here’s what’s happening across your imported marketplace reports.":"Manage and review your "+section.toLowerCase()+" in one place."}</p></div><div className="welcome-actions"><button className="primary-button" onClick={()=>setSection("Imports")}><Plus size={16}/> Import data</button></div></div>
+        {section==="Overview" ? <HomeDashboard/> : <ModuleView section={section} onImport={()=>setSection("Imports")} />}
         <footer className="footer"><span>© 2026 ONS Business Hub</span><span><span className="footer-dot"/> Workspace ready <span className="footer-sep">·</span> Live imported data</span></footer>
       </div>
     </section>
   </main>;
+}
+
+
+type MarketplaceSummary = {
+  workspace_id:string; marketplace:string; display_name:string; orders:number; return_lines:number; return_rate_pct:number|null;
+  sale_paise:number; refund_paise:number; commission_paise:number; fixed_fee_paise:number; shipping_fee_paise:number;
+  other_fees_paise:number; tax_on_fees_paise:number; tcs_paise:number; tds_paise:number; net_settlement_paise:number;
+  ads_spend_paise:number; net_after_ads_paise:number;
+};
+type DailySale = {workspace_id:string;marketplace:string;day:string;orders:number;returned_orders:number;gross_paise:number};
+type SkuPerformance = {workspace_id:string;sku:string;title:string;orders:number;units:number;revenue_paise:number;returned_orders:number;return_rate_pct:number|null;unit_cost_paise:number|null;gross_profit_paise:number|null};
+const moneyINR=(paise:number|null|undefined)=>"₹"+((Number(paise||0))/100).toLocaleString("en-IN",{maximumFractionDigits:2,minimumFractionDigits:0});
+const dateInIndia=()=>new Intl.DateTimeFormat("en-CA",{timeZone:"Asia/Kolkata",year:"numeric",month:"2-digit",day:"2-digit"}).format(new Date());
+
+function HomeDashboard() {
+  const supabase=createClient();
+  const [summary,setSummary]=useState<MarketplaceSummary[]>([]);
+  const [daily,setDaily]=useState<DailySale[]>([]);
+  const [skus,setSkus]=useState<SkuPerformance[]>([]);
+  const [workspaceId,setWorkspaceId]=useState("");
+  const [marketplace,setMarketplace]=useState("all");
+  const [period,setPeriod]=useState("30 days");
+  const [costInputs,setCostInputs]=useState<Record<string,string>>({});
+  const [savingSku,setSavingSku]=useState("");
+  const [loading,setLoading]=useState(true);
+  const [error,setError]=useState("");
+  const [notice,setNotice]=useState("");
+  async function loadDashboard() {
+    setLoading(true);setError("");
+    try {
+      const {data:{user}}=await supabase.auth.getUser();
+      if(!user)throw new Error("Please sign in again to view your dashboard.");
+      const {data:member,error:memberError}=await supabase.from("workspace_members").select("workspace_id").eq("user_id",user.id).limit(1).maybeSingle();
+      if(memberError)throw memberError;
+      if(!member?.workspace_id){setSummary([]);setDaily([]);setSkus([]);setWorkspaceId("");return;}
+      setWorkspaceId(member.workspace_id);
+      const [summaryResult,dailyResult,skuResult]=await Promise.all([
+        supabase.from("v_marketplace_summary").select("workspace_id,marketplace,display_name,orders,return_lines,return_rate_pct,sale_paise,refund_paise,commission_paise,fixed_fee_paise,shipping_fee_paise,other_fees_paise,tax_on_fees_paise,tcs_paise,tds_paise,net_settlement_paise,ads_spend_paise,net_after_ads_paise").eq("workspace_id",member.workspace_id),
+        supabase.from("v_daily_sales").select("workspace_id,marketplace,day,orders,returned_orders,gross_paise").eq("workspace_id",member.workspace_id).order("day",{ascending:true}),
+        supabase.from("v_sku_performance").select("workspace_id,sku,title,orders,units,revenue_paise,returned_orders,return_rate_pct,unit_cost_paise,gross_profit_paise").eq("workspace_id",member.workspace_id).order("revenue_paise",{ascending:false}),
+      ]);
+      if(summaryResult.error)throw summaryResult.error;
+      if(dailyResult.error)throw dailyResult.error;
+      if(skuResult.error)throw skuResult.error;
+      setSummary(summaryResult.data||[]);setDaily(dailyResult.data||[]);setSkus(skuResult.data||[]);
+    } catch(e) {setError(e instanceof Error?e.message:"Could not load dashboard views.");}
+    finally {setLoading(false);}
+  }
+  useEffect(()=>{void loadDashboard();},[]);
+  const selectedSummary=summary.filter(s=>marketplace==="all"||s.marketplace===marketplace);
+  const selectedDaily=daily.filter(d=>marketplace==="all"||d.marketplace===marketplace);
+  const today=dateInIndia();
+  const monthStart=today.slice(0,7)+"-01";
+  const todayRows=selectedDaily.filter(d=>d.day===today);
+  const monthRows=selectedDaily.filter(d=>d.day>=monthStart&&d.day<=today);
+  const sum=(rows:DailySale[],key:"orders"|"gross_paise")=>rows.reduce((n,r)=>n+Number(r[key]||0),0);
+  const total=(key:keyof MarketplaceSummary)=>selectedSummary.reduce((n,r)=>n+Number(r[key]||0),0);
+  const totalOrders=selectedSummary.reduce((n,r)=>n+Number(r.orders||0),0);
+  const returnRate=totalOrders?selectedSummary.reduce((n,r)=>n+Number(r.return_lines||0),0)/totalOrders*100:0;
+  const fromDate=period==="7 days"?new Date(new Date(today+"T00:00:00+05:30").getTime()-6*86400000).toISOString().slice(0,10):period==="30 days"?new Date(new Date(today+"T00:00:00+05:30").getTime()-29*86400000).toISOString().slice(0,10):period==="This month"?monthStart:"0000-01-01";
+  const chartRows=selectedDaily.filter(d=>d.day>=fromDate&&d.day<=today);
+  const chartMap=new Map<string,number>();
+  chartRows.forEach(d=>chartMap.set(d.day,(chartMap.get(d.day)||0)+Number(d.gross_paise||0)));
+  const chart=[...chartMap.entries()].sort(([a],[b])=>a.localeCompare(b));
+  const maxChart=Math.max(1,...chart.map(x=>x[1]));
+  const breakdown=[
+    ["Sale","sale_paise"],["Refunds","refund_paise"],["Fixed fee","fixed_fee_paise"],["Shipping","shipping_fee_paise"],["Other fees","other_fees_paise"],["Tax on fees","tax_on_fees_paise"],["TCS","tcs_paise"],["TDS","tds_paise"],["Ads","ads_spend_paise"]
+  ] as [string,keyof MarketplaceSummary][];
+  async function saveCost(sku:SkuPerformance) {
+    const raw=costInputs[sku.sku]??"";
+    const value=Number(raw);
+    if(!raw.trim()||!Number.isFinite(value)||value<0){setError("Enter a valid non-negative unit cost in rupees.");return;}
+    if(!workspaceId){setError("Workspace not available. Reload and try again.");return;}
+    setSavingSku(sku.sku);setError("");setNotice("");
+    const paise=Math.round(value*100);
+    const {error:saveError}=await supabase.from("skus").upsert({workspace_id:workspaceId,sku_code:sku.sku,title:sku.title||sku.sku,unit_cost_paise:paise},{onConflict:"workspace_id,sku_code"});
+    if(saveError){setError(saveError.message);setSavingSku("");return;}
+    setCostInputs(current=>({...current,[sku.sku]:""}));setNotice("Unit cost saved for "+sku.sku+".");await loadDashboard();setSavingSku("");
+  }
+  const cards=[
+    {label:"Today orders",value:sum(todayRows,"orders").toLocaleString("en-IN"),note:"Today · "+today},
+    {label:"Today sales",value:moneyINR(sum(todayRows,"gross_paise")),note:"Today · "+today},
+    {label:"This month orders",value:sum(monthRows,"orders").toLocaleString("en-IN"),note:"Since "+monthStart},
+    {label:"This month sales",value:moneyINR(sum(monthRows,"gross_paise")),note:"Since "+monthStart},
+    {label:"Net settlement",value:moneyINR(total("net_settlement_paise")),note:"All imported history"},
+    {label:"Ads spend",value:moneyINR(total("ads_spend_paise")),note:"All imported history"},
+    {label:"Net after ads",value:moneyINR(total("net_after_ads_paise")),note:"All imported history"},
+    {label:"Return rate",value:returnRate.toFixed(1)+"%",note:"Return lines / marketplace orders"},
+  ];
+  return <div className="home-dashboard">
+    <div className="dashboard-filters"><div className="marketplace-tabs" role="group" aria-label="Filter marketplace">{[{value:"all",label:"All"},{value:"flipkart",label:"Flipkart"},{value:"amazon",label:"Amazon"},{value:"meesho",label:"Meesho"}].map(tab=><button key={tab.value} className={marketplace===tab.value?"selected":""} onClick={()=>setMarketplace(tab.value)}>{tab.label}</button>)}</div><span className="dashboard-range-note">Amounts use INR · India time</span></div>
+    {error&&<p className="auth-message" role="alert">{error}</p>}{notice&&<p className="import-success" role="status">{notice}</p>}
+    {loading&&!summary.length?<p className="muted-cell">Loading your dashboard…</p>:null}
+    <div className="kpi-grid dashboard-kpis">{cards.map(card=><article className="kpi-card" key={card.label}><div className="kpi-top"><span>{card.label}</span></div><strong>{card.value}</strong><div className="kpi-foot"><small>{card.note}</small></div></article>)}</div>
+    <div className="dashboard-two-col">
+      <article className="panel sales-panel"><div className="panel-heading"><div><h2>Daily sales</h2><p>Gross sales from imported orders · Asia/Kolkata</p></div><select className="select-button" aria-label="Sales chart period" value={period} onChange={e=>setPeriod(e.target.value)}><option>7 days</option><option>30 days</option><option>This month</option><option>All</option></select></div>
+        <div className="chart-summary"><strong>{moneyINR(chart.reduce((n,x)=>n+x[1],0))}</strong><small>{period}</small></div>
+        <div className="bar-chart dashboard-chart" aria-label="Daily sales chart">{chart.map(([day,amount])=><div className="bar-column" key={day} title={day+" · "+moneyINR(amount)}><div className="bar" style={{height:Math.max(3,amount/maxChart*100)+"%"}}/></div>)}</div>
+        <div className="chart-labels"><span>{chart[0]?.[0]||"—"}</span><span>{chart.length} sales days</span><span>{chart[chart.length-1]?.[0]||"—"}</span></div>
+      </article>
+      <article className="panel money-panel"><div className="panel-heading"><div><h2>Where my money goes</h2><p>All imported history · selected marketplace</p></div></div>
+        <div className="money-breakdown">{breakdown.map(([label,key])=><div key={key}><span>{label}</span><b>{moneyINR(total(key))}</b></div>)}<div className="money-net"><span>Net after ads</span><b>{moneyINR(total("net_after_ads_paise"))}</b></div></div>
+        <small className="dashboard-footnote">The marketplace summary view is lifetime-only; fees and settlement figures cannot be narrowed to the chart date range using the supplied views.</small>
+      </article>
+    </div>
+    <article className="panel marketplace-panel"><div className="panel-heading"><div><h2>Marketplace performance</h2><p>Net after advertising · negative values need attention</p></div></div>
+      <div className="marketplace-performance">{selectedSummary.map(row=><div className={Number(row.net_after_ads_paise)<0?"negative-row":""} key={row.marketplace}><b>{row.display_name}</b><span>{Number(row.orders||0).toLocaleString("en-IN")} orders</span><span>Returns {Number(row.return_rate_pct||0).toFixed(1)}%</span><strong>{moneyINR(row.net_after_ads_paise)}</strong></div>)}</div>
+    </article>
+    <article className="panel sku-panel"><div className="panel-heading"><div><h2>SKU performance</h2><p>All marketplaces · sorted by revenue</p></div></div>
+      <div className="table-wrap"><table><thead><tr><th>SKU / PRODUCT</th><th>UNITS</th><th>REVENUE</th><th>RETURN RATE</th><th>UNIT COST</th><th>GROSS PROFIT</th></tr></thead><tbody>
+        {skus.map(sku=><tr key={sku.sku} className={Number(sku.return_rate_pct||0)>20?"negative-row":""}><td><b>{sku.title||sku.sku}</b><small className="sku-code">{sku.sku}</small></td><td>{Number(sku.units||0).toLocaleString("en-IN")}</td><td>{moneyINR(sku.revenue_paise)}</td><td>{Number(sku.return_rate_pct||0).toFixed(1)}%</td><td>{sku.unit_cost_paise==null?<div className="cost-entry"><input aria-label={"Unit cost in rupees for "+sku.sku} type="number" min="0" step="0.01" placeholder="₹ cost" value={costInputs[sku.sku]||""} onChange={e=>setCostInputs(v=>({...v,[sku.sku]:e.target.value}))}/><button disabled={savingSku===sku.sku} onClick={()=>void saveCost(sku)}>{savingSku===sku.sku?"Saving…":"Add cost"}</button></div>:moneyINR(sku.unit_cost_paise)}</td><td>{sku.gross_profit_paise==null?"—":moneyINR(sku.gross_profit_paise)}</td></tr>)}
+        {!loading&&!skus.length&&<tr><td colSpan={6} className="muted-cell">No SKU performance data found yet.</td></tr>}
+      </tbody></table></div>
+      <small className="dashboard-footnote">Saved unit costs update the SKU performance view; gross profit is calculated from revenue less unit cost × units.</small>
+    </article>
+  </div>;
 }
 
 function ModuleView({section,onImport}:{section:Section;onImport:()=>void}) {
