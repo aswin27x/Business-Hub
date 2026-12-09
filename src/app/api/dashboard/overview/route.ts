@@ -45,10 +45,12 @@ export async function GET(request: Request) {
   if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 
   const url = new URL(request.url);
-  const days = Math.min(365, Math.max(7, Number(url.searchParams.get("days")) || 30));
+  const requestedDays = Number(url.searchParams.get("days"));
+  const days = requestedDays === 0 ? 0 : Math.min(365, Math.max(7, requestedDays || 30));
   const since = new Date();
-  since.setDate(since.getDate() - days + 1);
-  const sinceDate = since.toISOString().slice(0, 10);
+  if (days > 0) since.setDate(since.getDate() - days + 1);
+  else since.setTime(0);
+  const sinceDate = days > 0 ? since.toISOString().slice(0, 10) : "1970-01-01";
 
   const { data: membership, error: membershipError } = await supabase
     .from("workspace_members").select("workspace_id").eq("user_id", user.id).limit(1).maybeSingle();
@@ -66,7 +68,7 @@ export async function GET(request: Request) {
       .select("id,external_order_id,order_date,status,gross_amount_paise,marketplace_id,created_at")
       .eq("workspace_id", workspaceId).order("created_at", { ascending: false })),
     readAll<AdRow>(supabase.from("ad_campaigns")
-      .select("spend_paise,report_date").eq("workspace_id", workspaceId).gte("report_date", sinceDate)),
+      .select("spend_paise,report_date").eq("workspace_id", workspaceId)),
     supabase.from("marketplaces").select("id,code,display_name").eq("workspace_id", workspaceId),
   ]);
   for (const result of [paymentResult, orderResult, adResult]) {
@@ -74,10 +76,10 @@ export async function GET(request: Request) {
   }
   if (marketplaceResult.error) return NextResponse.json({ error: marketplaceResult.error.message }, { status: 500 });
 
-  const inRange = (value: string | null | undefined) => Boolean(value && value.slice(0, 10) >= sinceDate);
+  const inRange = (value: string | null | undefined) => days === 0 || Boolean(value && value.slice(0, 10) >= sinceDate);
   const payments = paymentResult.rows.filter(p => inRange(p.order_date || p.due_date || p.created_at));
   const orders = orderResult.rows.filter(o => inRange(o.order_date || o.created_at));
-  const ads = adResult.rows;
+  const ads = adResult.rows.filter(a => inRange(a.report_date));
   const marketplaceById = new Map((marketplaceResult.data || []).map(m => [m.id, m.display_name]));
   const paymentOrderKeys = new Set(payments.filter(p => p.external_order_id).map(p => p.marketplace_id + ":" + p.external_order_id));
   const orderKeys = new Set(orders.map(o => o.marketplace_id + ":" + o.external_order_id));
