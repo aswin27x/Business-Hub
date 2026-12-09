@@ -22,7 +22,7 @@ const money=(v:unknown):number|null=>{
   return Number.isFinite(n)?Math.sign(n)*Math.round(Math.abs(n)*100):null;
 };
 const val=(r:Record<string,string>,...names:string[])=>{
-  for(const name of names){const key=Object.keys(r).find(x=>norm(x)===norm(name));if(key!==undefined)return r[key]??"";}return "";
+  for(const name of names){const target=norm(name);const keys=Object.keys(r);const key=keys.find(x=>norm(x)===target)||keys.find(x=>norm(x).startsWith(target));if(key!==undefined)return r[key]??"";}return "";
 };
 const dateOnly=(v:unknown):string|null=>{
   const s=String(v??"").trim();if(!s)return null;
