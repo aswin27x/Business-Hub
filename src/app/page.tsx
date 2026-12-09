@@ -1,13 +1,13 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
 import {
   Activity, ArrowUpRight, BarChart3, Bell, Boxes, ChevronDown,
   ChevronLeft, ChevronRight, CircleHelp, CreditCard, FileSpreadsheet, LayoutDashboard,
   Menu, Package, Plus, Search, Settings2, ShoppingBag, ShoppingCart, Sparkles,
-  Wallet, X, CalendarDays, Download, RefreshCw, CheckCircle2, Clock3, AlertCircle
+  Wallet, X, Download, RefreshCw, CheckCircle2
 } from "lucide-react";
 
 type Section = "Overview" | "Orders" | "Returns" | "Inventory" | "Settlements" | "Expenses" | "Ads" | "GST" | "Products" | "Imports";
@@ -84,7 +84,7 @@ const moneyINR=(paise:number|null|undefined)=>"₹"+((Number(paise||0))/100).toL
 const dateInIndia=()=>{const parts=new Intl.DateTimeFormat("en-GB",{timeZone:"Asia/Kolkata",year:"numeric",month:"2-digit",day:"2-digit"}).formatToParts(new Date());const part=(type:string)=>parts.find(p=>p.type===type)?.value||"";return part("year")+"-"+part("month")+"-"+part("day");};
 
 function HomeDashboard() {
-  const supabase=createClient();
+  const supabase=useMemo(()=>createClient(),[]);
   const [summary,setSummary]=useState<MarketplaceSummary[]>([]);
   const [daily,setDaily]=useState<DailySale[]>([]);
   const [skus,setSkus]=useState<SkuPerformance[]>([]);
@@ -96,7 +96,7 @@ function HomeDashboard() {
   const [loading,setLoading]=useState(true);
   const [error,setError]=useState("");
   const [notice,setNotice]=useState("");
-  async function loadDashboard() {
+  const loadDashboard=useCallback(async()=>{
     setLoading(true);setError("");
     try {
       const {data:{user}}=await supabase.auth.getUser();
@@ -116,8 +116,8 @@ function HomeDashboard() {
       setSummary(summaryResult.data||[]);setDaily(dailyResult.data||[]);setSkus(skuResult.data||[]);
     } catch(e) {setError(e instanceof Error?e.message:"Could not load dashboard views.");}
     finally {setLoading(false);}
-  }
-  useEffect(()=>{void loadDashboard();},[]);
+  },[supabase]);
+  useEffect(()=>{void loadDashboard();},[loadDashboard]);
   const selectedSummary=summary.filter(s=>marketplace==="all"||s.marketplace===marketplace);
   const selectedDaily=daily.filter(d=>marketplace==="all"||d.marketplace===marketplace);
   const today=dateInIndia();
