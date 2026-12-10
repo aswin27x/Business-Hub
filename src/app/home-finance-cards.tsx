@@ -14,7 +14,7 @@ type AlertRow = {
 type PnlRow = {
   month: string;
   sale_paise: number;
-  refunds_paise: number;
+  refund_paise: number;
   fees_paise: number;
   net_settlement_paise: number;
   cogs_paise: number;
@@ -64,9 +64,9 @@ export default function HomeFinanceCards() {
         .order("sort_order", { ascending: true }),
       supabase
         .from("v_pnl_monthly")
-        .select("month,sale_paise,refunds_paise,fees_paise,net_settlement_paise,cogs_paise,packing_paise,ads_paise,expenses_paise,net_profit_paise")
+        .select("month,sale_paise,refund_paise,fees_paise,net_settlement_paise,cogs_paise,packing_paise,ads_paise,expenses_paise,net_profit_paise")
         .eq("workspace_id", member.workspace_id)
-        .eq("month", currentMonth())
+        .eq("month", currentMonth() + "-01")
         .maybeSingle(),
     ]);
     if (alertResult.error) setError(alertResult.error.message);
@@ -84,7 +84,7 @@ export default function HomeFinanceCards() {
 
   const fields: [string, keyof PnlRow][] = [
     ["Sale", "sale_paise"],
-    ["Refunds", "refunds_paise"],
+    ["Refunds", "refund_paise"],
     ["Fees", "fees_paise"],
     ["Net settlement", "net_settlement_paise"],
     ["COGS", "cogs_paise"],
