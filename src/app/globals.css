@@ -60,3 +60,25 @@
 .cost-entry button:disabled{opacity:.55}
 @media(max-width:1000px){.dashboard-kpis{grid-template-columns:repeat(2,minmax(0,1fr))}.dashboard-two-col{grid-template-columns:1fr}}
 @media(max-width:600px){.home-dashboard{gap:12px}.dashboard-filters{align-items:flex-start;flex-direction:column}.dashboard-range-note{align-self:flex-end}.marketplace-tabs{width:100%;display:grid;grid-template-columns:repeat(4,minmax(0,1fr))}.marketplace-tabs button{padding:9px 4px;font-size:9px}.dashboard-kpis{gap:8px}.dashboard-kpis .kpi-card{min-width:0;padding:11px}.dashboard-kpis .kpi-card>strong{font-size:18px;overflow-wrap:anywhere}.dashboard-kpis .kpi-foot small{font-size:8px}.dashboard-two-col{gap:12px}.dashboard-chart{height:130px;min-height:130px;gap:3px}.marketplace-performance{grid-template-columns:1fr}.marketplace-performance>div{grid-template-columns:1fr 1fr;align-items:center}.marketplace-performance>div b{grid-column:1/-1}.marketplace-performance>div strong{text-align:right}.sku-panel{padding:12px 9px}.sku-panel .panel-heading{padding:0 5px}.cost-entry{flex-direction:column;align-items:stretch}.cost-entry input{width:74px}.cost-entry button{padding:6px 5px}}
+
+/* Home alerts and current-month P&L cards */
+.home-finance-cards{display:grid;gap:14px;margin-bottom:16px}
+.home-alerts,.home-pnl{padding:16px 18px}
+.home-alert-list{display:grid;gap:8px;margin-top:12px}
+.home-alert-row{display:grid;grid-template-columns:76px minmax(0,1fr);gap:12px;align-items:start;padding:11px 12px;border:1px solid var(--line);border-radius:8px;background:#fff}
+.home-alert-row b{display:block;font-size:11px;color:var(--ink)}
+.home-alert-row p{font-size:10px;line-height:1.5;color:#687487;margin:4px 0 0}
+.home-alert-severity{text-transform:capitalize;font-size:9px;font-weight:750;letter-spacing:.35px;color:#718096}
+.home-alert-row.alert-high{background:#fff3f2;border-color:#f1c4c0}
+.home-alert-row.alert-high .home-alert-severity,.home-alert-row.alert-high b{color:#b42318}
+.home-alert-row.alert-medium{background:#fff8eb;border-color:#f4dfb2}
+.home-alert-row.alert-medium .home-alert-severity{color:#a96712}
+.home-alert-empty{padding:15px 0}
+.home-pnl-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin-top:14px}
+.home-pnl-grid>div{display:grid;gap:6px;padding:12px;border:1px solid #edf0f4;border-radius:8px;min-width:0}
+.home-pnl-grid small{font-size:9px;color:#8792a2}
+.home-pnl-grid b{font-size:15px;overflow-wrap:anywhere;color:#303b4d}
+.home-pnl-grid .home-pnl-net{background:#f5f3ff;border-color:#dedafb}
+.home-pnl-grid .home-pnl-net b{color:var(--purple)}
+.home-pnl-grid .home-pnl-net.loss-text b{color:#b42318}
+@media(max-width:600px){.home-finance-cards{gap:10px;margin-bottom:12px}.home-alerts,.home-pnl{padding:13px}.home-alert-row{grid-template-columns:62px minmax(0,1fr);gap:8px;padding:10px}.home-pnl-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}.home-pnl-grid>div{padding:10px}.home-pnl-grid b{font-size:13px}}
