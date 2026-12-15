@@ -52,9 +52,7 @@ test("all workspace pages render at 390px without browser errors", async ({ page
 
   const sections = ["Overview", "Orders", "Returns", "Inventory", "Settlements", "Expenses", "Ads", "GST", "Products", "Imports"];
   for (const section of sections) {
-    await page.getByRole("button", { name: "Open navigation" }).click().catch(async () => {
-      await page.locator(".menu-button").click();
-    });
+    await page.locator(".menu-button").click();
     await page.locator(".nav-item").filter({ hasText: section }).first().click();
     await expect(page.locator(".page-content h1")).toContainText(section === "Overview" ? "Good afternoon" : section);
     await expect(page.locator(".page-content")).not.toBeEmpty();
