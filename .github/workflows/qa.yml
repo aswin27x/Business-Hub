@@ -1,0 +1,25 @@
+name: QA
+
+on:
+  push:
+    branches: [integration/qa-and-main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  quality:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      NEXT_PUBLIC_SUPABASE_URL: https://mock-project.supabase.co
+      NEXT_PUBLIC_SUPABASE_ANON_KEY: playwright-anon-key
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - run: npm install
+      - run: npx playwright install --with-deps chromium
+      - run: npm run lint
+      - run: npm run build
+      - run: npm run test:e2e
